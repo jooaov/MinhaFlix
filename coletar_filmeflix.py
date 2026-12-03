@@ -44,16 +44,16 @@ def indexar(url,tipo):
    if u.hostname=='filmeflix.surf' and u.path.startswith('/episodios/') and m:episodes.append((link,url,int(m.group(1)),int(m.group(2))))
   if not episodes:raise ValueError('Nenhum episódio encontrado; será tentado novamente')
  with db() as c:
+  existed=bool(c.execute('SELECT 1 FROM titulos WHERE pagina=?',(url,)).fetchone())
+  before=c.total_changes
   c.execute('INSERT OR REPLACE INTO titulos VALUES (?,?,?,?)',(url,p.title,p.image,tipo))
-  if tipo=='tv':c.executemany('INSERT OR REPLACE INTO episodios VALUES (?,?,?,?)',episodes)
+  before=c.total_changes
+  if tipo=='tv':c.executemany('INSERT OR IGNORE INTO episodios VALUES (?,?,?,?)',episodes)
+  novos=c.total_changes-before
   c.execute('UPDATE fila SET concluida=1,tentativas=0,proxima=0,erro="" WHERE url=?',(url,))
- with db() as c:
-  filmes=c.execute("SELECT count(*) FROM titulos WHERE tipo='movie'").fetchone()[0]
-  series=c.execute("SELECT count(*) FROM titulos WHERE tipo='tv'").fetchone()[0]
-  episodios=c.execute('SELECT count(*) FROM episodios').fetchone()[0]
- info=f'Filmes: {filmes} | Séries: {series} | Episódios: {episodios}'
- print((f'Filme indexado: {p.title}' if tipo=='movie' else f'Série indexada: {p.title} ({len(episodes)} episódio(s))')+f' | {info} | Página: {url}',flush=True)
- return len(episodes)
+ print('Página: '+url,flush=True)
+ print(('Filmes adicionados: '+str(0 if existed else 1)) if tipo=='movie' else ('Episódios adicionados: '+str(novos)),flush=True)
+ return novos if tipo=='tv' else (0 if existed else 1)
 
 def carregar_mapa():
  root=ET.fromstring(fetch(BASE+'sitemap_index.xml'))
