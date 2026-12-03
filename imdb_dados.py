@@ -1,0 +1,40 @@
+"""Notas IMDb locais; correspondências confirmadas pelo identificador TMDB."""
+import sqlite3,threading,time
+from pathlib import Path
+from contextlib import closing
+ROOT=Path(__file__).resolve().parent
+DB=ROOT/'imdb_notas.sqlite3'
+LOCK=threading.Lock(); CACHE={}; LAST=0.0
+
+def db():
+ c=sqlite3.connect(DB,timeout=30);c.execute('PRAGMA journal_mode=WAL')
+ c.execute('CREATE TABLE IF NOT EXISTS notas (imdb_id TEXT PRIMARY KEY, nota REAL NOT NULL, votos INTEGER NOT NULL)')
+ c.execute('CREATE TABLE IF NOT EXISTS vinculos (pagina TEXT PRIMARY KEY, imdb_id TEXT, estado TEXT NOT NULL, titulo TEXT NOT NULL, atualizado REAL NOT NULL)')
+ return c
+
+def mapa():
+ global CACHE,LAST
+ if not DB.exists():return {}
+ with LOCK:
+  if time.monotonic()-LAST<10:return CACHE
+  with closing(db()) as c:
+   rows=c.execute('SELECT v.pagina,v.imdb_id,n.nota,n.votos FROM vinculos v LEFT JOIN notas n ON n.imdb_id=v.imdb_id').fetchall()
+  CACHE={p:{'imdb_id':i,'nota_imdb':n,'imdb_votos':v} for p,i,n,v in rows};LAST=time.monotonic()
+  return CACHE
+
+def aplicar(items):
+ ratings=mapa()
+ for x in items:
+  n=ratings.get(x.get('pagina'),{})
+  x['nota_tmdb']=x.get('nota')
+  x['nota']=n.get('nota_imdb')
+  x['nota_imdb']=n.get('nota_imdb')
+  x['imdb_votos']=n.get('imdb_votos')
+  x['imdb_id']=n.get('imdb_id')
+ return items
+
+def metadata(page,data):
+ result=dict(data);result['nota_tmdb']=result.get('nota')
+ n=mapa().get(page,{})
+ result.update({'nota':n.get('nota_imdb'),'nota_imdb':n.get('nota_imdb'),'imdb_votos':n.get('imdb_votos'),'imdb_id':n.get('imdb_id')})
+ return result

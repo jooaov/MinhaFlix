@@ -1,0 +1,23 @@
+# MinhaFlix
+
+Catálogo pessoal para PC, telefone e Roku, com metadados TMDB, importadores, qBittorrent e downloads diretos.
+
+## Dados de catálogo
+
+- `torrents.txt` contém links magnet e torrent exportados do catálogo.
+- `dados/progresso_torrents.sqlite3.gz` é um instantâneo do catálogo com links, opções, dados das páginas e progresso de importação. Ele representa o estado na data do commit e não se atualiza sozinho no Git.
+- Bancos de trabalho, logs, histórico de reprodução, credenciais, caches e configurações locais são ignorados pelo Git.
+
+Para restaurar o instantâneo em uma instalação nova, com o servidor e os importadores parados e sem substituir um banco que já contenha seus dados, execute no PowerShell dentro da pasta do projeto:
+
+```powershell
+python -c "import gzip,shutil; f=gzip.open('dados/progresso_torrents.sqlite3.gz','rb'); o=open('progresso_torrents.sqlite3','xb'); shutil.copyfileobj(f,o); o.close(); f.close()"
+```
+
+A opção `xb` impede substituir um banco existente. A cópia pode ser atualizada posteriormente pelos importadores.
+
+## Configuração local
+
+Configure o qBittorrent, as credenciais TMDB e o endereço da rede local antes de iniciar o servidor. Dados sensíveis são mantidos localmente e não acompanham este repositório. O aplicativo Roku precisa de um arquivo local `roku_app/components/config.brs`; `gerar_roku.py` gera esse arquivo e o pacote usando as configurações do computador.
+
+O projeto utiliza Python, FFmpeg e as dependências indicadas pelos imports. A interface do qBittorrent deve estar ativa na porta esperada pela configuração do servidor.

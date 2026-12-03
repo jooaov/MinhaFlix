@@ -1,0 +1,214 @@
+"""Sessões temporárias para assistir com limpeza segura e histórico persistente."""
+import hashlib,json,os,re,secrets,shutil,sqlite3,threading,time,urllib.parse
+from contextlib import closing
+from pathlib import Path
+import animefire_direto as anime
+import player
+import torrent_hls
+ROOT=Path(__file__).resolve().parent
+CACHE=(ROOT/'player_cache'/'sessoes').resolve()
+DB=ROOT/'assistir_temporario.sqlite3'
+LOCK=threading.RLock()
+CTX={}
+CLEANING=set()
+EXPIRAR=150
+
+def configurar(**kwargs):
+ global CACHE
+ CTX.update(kwargs)
+ CACHE=(Path(kwargs['videos']())/'CatalogoCacheTemporario').resolve()
+def db():
+ c=sqlite3.connect(DB,timeout=30)
+ c.execute('CREATE TABLE IF NOT EXISTS sessoes(id TEXT PRIMARY KEY, dados TEXT NOT NULL, ultimo REAL NOT NULL, encerrando INTEGER NOT NULL DEFAULT 0)');return c
+
+def gravar(s):
+ with closing(db()) as c:c.execute('INSERT OR REPLACE INTO sessoes VALUES(?,?,?,?)',(s['id'],json.dumps(s,ensure_ascii=False),time.time(),int(s.get('encerrando',False))));c.commit()
+
+def carregar(sid):
+ if not isinstance(sid,str) or not re.fullmatch('[0-9a-f]{32}',sid):raise ValueError('Sessão inválida')
+ with closing(db()) as c:r=c.execute('SELECT dados,encerrando FROM sessoes WHERE id=?',(sid,)).fetchone()
+ if not r:raise ValueError('Sessão não encontrada ou já encerrada')
+ s=json.loads(r[0]);s['encerrando']=bool(r[1]);return s
+
+def pasta(sid):
+ if not re.fullmatch('[0-9a-f]{32}',sid):raise ValueError('Sessão inválida')
+ result=(CACHE/sid).resolve()
+ if result.parent!=CACHE or result.name!=sid:raise ValueError('Pasta temporária inválida')
+ return result
+
+def qbit(path,data=None):
+ with CTX['q_lock']:return CTX['api'](path,data)
+
+def torrents():return json.loads(qbit('torrents/info'))
+
+def com_hash(h):return next((t for t in torrents() if t.get('hash','').lower()==h),None)
+
+def iniciar(item):
+ if not item or item.get('animefire_titulo'):raise ValueError('Escolha um episódio ou uma fonte para assistir.')
+ original=item['hash']
+ if not re.fullmatch('[0-9a-f]{40}',original or ''):raise ValueError('Esta fonte ainda não permite identificar o torrent para assistir em cache.')
+ with LOCK:
+  # qBittorrent identifies torrents globally. Do not attach two temporary viewers to one torrent.
+  with closing(db()) as c:rows=c.execute('SELECT dados FROM sessoes').fetchall()
+  if any(json.loads(r[0]).get('original')==original for r in rows):raise ValueError('Este título já está aberto em outra sessão temporária.')
+  sid=secrets.token_hex(16);folder=pasta(sid);folder.mkdir(parents=True,exist_ok=False)
+  s={'id':sid,'item':item,'original':original,'direto':bool(item.get('direto')),'proprio':False,'criado':time.time()}
+  gravar(s)
+  try:
+   if s['direto']:
+    existing=anime.estado().get(original)
+    if existing:
+     s['existente']=True
+    else:
+     s['proprio']=True;s['temp_hash']=hashlib.sha1(('sessao:'+sid).encode()).hexdigest()
+     temp=dict(item,hash=s['temp_hash']);gravar(s)
+     anime.iniciar(temp,str(folder))
+   else:
+    existing=com_hash(original)
+    if existing:
+     s['existente']=True
+    else:
+     s['proprio']=True;s['tag']='assistir_temp_'+sid;gravar(s)
+     response=qbit('torrents/add',{'urls':CTX['corrigir'](item['link']),'savepath':str(folder),'autoTMM':'false','tags':s['tag']})
+     if response.strip()!='Ok.':
+      try:result=json.loads(response)
+      except (TypeError,ValueError):result={}
+      if not isinstance(result,dict) or result.get('failure_count',0)!=0 or result.get('success_count',0)+result.get('pending_count',0)<1:
+       raise RuntimeError('Não foi possível iniciar o torrent temporário.')
+   gravar(s);return {'sessao':sid,'mensagem':'Preparando vídeo para assistir...'}
+  except Exception:
+   # Cleanup is restricted to the newly-created session and a verified temporary torrent.
+   s['encerrando']=True;gravar(s);solicitar_limpeza(s);raise
+
+def hist(vid):
+ with closing(player.db()) as c:r=c.execute('SELECT posicao,duracao,atualizado FROM historico WHERE id=?',(vid,)).fetchone()
+ return {'posicao':r[0],'duracao':r[1],'atualizado':r[2]} if r else None
+
+def remap_direct(v,item):
+ # Match the permanent episode identity, so history survives cache removal.
+ old=v['id'];vid=hashlib.sha256(('animefire\n'+item['hash']).encode()).hexdigest()
+ with player.LOCK:
+  info=player.VIDEOS.get(old)
+  if info:player.VIDEOS[vid]=dict(info)
+ v.update({'id':vid,'historico':hist(vid),'temporario':True});return v
+
+def status(sid):
+ with LOCK:
+  s=carregar(sid)
+  if s['encerrando']:raise ValueError('Sessão encerrada')
+  gravar(s)
+ item=s['item'];folder=pasta(sid)
+ if s['direto']:
+  if s.get('existente'):
+   op=anime.biblioteca([item],CTX['videos'](),player)
+   state=anime.estado().get(item['hash'],{})
+  else:
+   temp=dict(item,hash=s['temp_hash'])
+   op=anime.biblioteca([temp],str(folder),player)
+   state=anime.estado().get(s['temp_hash'],{})
+  if state.get('state')=='error':return {'estado':'erro','mensagem':state.get('erro') or 'Falha no download.'}
+  if state.get('state')=='complete' and not op:return {'estado':'erro','mensagem':'Arquivo concluído não encontrado.'}
+  return {'estado':'pronto' if op else 'preparando','progresso':state.get('progress',0),'videos':[remap_direct(v,item) for v in op]}
+ t=com_hash(s['original'])
+ if not t:return {'estado':'preparando','progresso':0,'videos':[]}
+ if t.get('state','').lower() in ('error','missingfiles'):return {'estado':'erro','mensagem':'O torrent não pôde ser baixado.'}
+ progresso=t.get('progress',0); estado_torrent=t.get('state','').lower(); fontes=t.get('num_seeds',0) or 0
+ if progresso>=1:
+  def arquivos(h):return json.loads(qbit('torrents/files?'+urllib.parse.urlencode({'hash':h})))
+  op=player.biblioteca([item],[t],arquivos)
+  if not op:return {'estado':'erro','mensagem':'Não há vídeo compatível neste torrent.'}
+  mensagem='Vídeo pronto.'
+ else:
+  op=[]
+  if 'meta' in estado_torrent:
+   mensagem='Buscando informações do torrent; '+str(fontes)+' fonte(s) conectada(s).'
+  elif not fontes and not t.get('num_leechs',0):
+   mensagem='Aguardando conexão com fontes para baixar o vídeo.'
+  elif not t.get('dlspeed',0):
+   mensagem='Aguardando o envio das fontes conectadas.'
+  else:
+   velocidade=(t.get('dlspeed',0) or 0)/1048576
+   mensagem='Baixando: %.1f MB/s · %d fonte(s) conectada(s). A reprodução começa após 100%%.'%(velocidade,fontes)
+
+ for v in op:v['temporario']=True
+ return {'estado':'pronto' if op else 'preparando','progresso':progresso,'mensagem':mensagem,'videos':op}
+
+def liberar(sid,vid=None,posicao=None,duracao=None):
+ with LOCK:
+  s=carregar(sid)
+  if s['encerrando']:return
+  # Store position before removing the registration/file.
+  if vid and posicao is not None and duracao is not None:
+   try:status(sid);player.progresso(vid,posicao,duracao)
+   except Exception:pass
+  s['encerrando']=True;gravar(s)
+ solicitar_limpeza(s)
+
+def solicitar_limpeza(s):
+ with LOCK:
+  if s['id'] in CLEANING:return
+  CLEANING.add(s['id'])
+ threading.Thread(target=limpar,args=(s,),daemon=True).start()
+
+def limpar(s):
+ try:
+  sid=s['id'];folder=pasta(sid)
+  if not s.get('direto'):CTX['stop_hls'](s['original'])
+  if s.get('proprio') and s.get('direto'):
+   temp=dict(s['item'],hash=s['temp_hash'])
+   with anime.LOCK:stop=anime.RUNNING.get(s['temp_hash'])
+   if stop:stop.set()
+   # In-flight requests can take up to 35 seconds. Never delete while a worker can still write.
+   while True:
+    with anime.LOCK:running=s['temp_hash'] in anime.RUNNING
+    if not running:break
+    time.sleep(.5)
+   anime.controlar(temp,str(folder),'excluir')
+  elif s.get('proprio'):
+   t=com_hash(s['original'])
+   if not t and time.time()-s.get('criado',0)<30:raise RuntimeError('Aguardando confirmação do torrent temporário antes da limpeza.')
+   if t:
+    tag=s.get('tag','');tags=[x.strip() for x in t.get('tags','').split(',')]
+    save=Path(t.get('save_path','')).resolve()
+    if not tag or tag not in tags or save!=folder:
+     raise RuntimeError('Torrent temporário não possui marca e pasta esperadas; preservado.')
+    qbit('torrents/delete',{'hashes':s['original'],'deleteFiles':'false'})
+    for _ in range(30):
+     if not com_hash(s['original']):break
+     time.sleep(.2)
+    if com_hash(s['original']):raise RuntimeError('Torrent temporário ainda está ativo; arquivos preservados.')
+  if s.get('proprio'):
+   with CTX['stream_lock']:
+    for vid,info in list(CTX['stream_mapping'].items()):
+     if Path(info.get('base','')).resolve()==folder:CTX['stream_mapping'].pop(vid,None)
+   with player.LOCK:
+    for vid,info in list(player.VIDEOS.items()):
+     if (s.get('direto') and info.get('hash')==s.get('temp_hash')) or (not s.get('direto') and Path(info.get('base','')).resolve()==folder):player.VIDEOS.pop(vid,None)
+  if folder.exists():shutil.rmtree(folder)
+  with closing(db()) as c:c.execute('DELETE FROM sessoes WHERE id=?',(sid,));c.commit()
+ except Exception as e:
+  print('Não foi possível limpar a sessão temporária:',type(e).__name__,str(e)[:250],flush=True)
+ finally:
+  with LOCK:CLEANING.discard(s['id'])
+
+def autorizado_hash(h):
+ with closing(db()) as c:rows=c.execute('SELECT dados FROM sessoes WHERE encerrando=0').fetchall()
+ return any(json.loads(r[0]).get('temp_hash')==h for r in rows)
+
+def rotina():
+ # After restart there are no live player sessions: retry cleanup, never touch unowned files.
+ with closing(db()) as c:rows=c.execute('SELECT dados FROM sessoes').fetchall()
+ for (raw,) in rows:
+  try:s=json.loads(raw);s['encerrando']=True;gravar(s);solicitar_limpeza(s)
+  except Exception:pass
+ while True:
+  time.sleep(30)
+  with closing(db()) as c:
+   rows=c.execute('SELECT id FROM sessoes WHERE encerrando=0 AND ultimo<?',(time.time()-EXPIRAR,)).fetchall()
+   closing_rows=c.execute('SELECT dados FROM sessoes WHERE encerrando=1').fetchall()
+  for (sid,) in rows:
+   try:liberar(sid)
+   except Exception:pass
+  for (raw,) in closing_rows:
+   try:solicitar_limpeza(json.loads(raw))
+   except Exception:pass

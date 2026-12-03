@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="CatalogScene" extends="Scene">
+<script type="text/brightscript" uri="pkg:/components/config.brs" />
+<script type="text/brightscript" uri="pkg:/components/CatalogScene.brs" />
+<children>
+  <Rectangle width="1280" height="720" color="0x101116FF" />
+  <Label id="header" translation="[60,35]" width="1160" height="55" font="font:LargeBoldSystemFont" text="MEU CATÁLOGO" color="0xFFFFFFFF" />
+  <Label id="hint" translation="[60,100]" width="1120" height="50" text="OK: selecionar   •   Voltar: menu anterior" />
+  <LabelList id="list" translation="[55,160]" itemSize="[790,55]" numRows="9" vertFocusAnimationStyle="fixedFocusWrap" />
+  <PosterGrid id="grid" translation="[65,165]" basePosterSize="[160,230]" itemSpacing="[35,65]" numColumns="6" numRows="2" caption1NumLines="1" caption2NumLines="1" loadingBitmapUri="pkg:/images/placeholder.png" failedBitmapUri="pkg:/images/placeholder.png" visible="false" />
+  <Poster id="poster" translation="[900,175]" width="280" height="420" loadDisplayMode="scaleToFit" />
+  <Label id="message" translation="[60,650]" width="1150" height="45" />
+  <Label id="synopsis" translation="[65,460]" width="790" height="175" wrap="true" visible="false" />
+  <Timer id="tmdbTimer" duration="15" repeat="true" />
+  <Label id="storage" translation="[720,108]" width="500" height="35" horizAlign="right" font="font:SmallSystemFont" />
+  <Timer id="storageTimer" duration="60" repeat="true" />
+  <Timer id="downloadTimer" duration="15" repeat="true" />
+  <Timer id="seedsTimer" duration="4" repeat="true" />
+  <Timer id="tempTimer" duration="5" repeat="true" />
+  <Video id="video" width="1280" height="720" visible="false" />
+</children>
+</component>

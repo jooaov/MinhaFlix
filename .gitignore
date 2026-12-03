@@ -1,0 +1,20 @@
+# Dados e arquivos produzidos neste computador
+*.log
+*.dat
+*.lock
+*.bak
+*.tmp
+*.sqlite3
+*.sqlite3-*
+*.sqlite
+*.db
+__pycache__/
+*.py[cod]
+player_cache/
+roku_app/out/
+roku_app/work/
+roku_app/components/config.brs
+catalogo_roku.zip
+chave_catalogo.txt
+.env
+.env.*

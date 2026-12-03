@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="RequestTask" extends="Task">
+  <interface>
+    <field id="base" type="string" />
+    <field id="token" type="string" />
+    <field id="path" type="string" />
+    <field id="payload" type="string" />
+    <field id="result" type="string" />
+    <field id="status" type="integer" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/RequestTask.brs" />
+</component>
