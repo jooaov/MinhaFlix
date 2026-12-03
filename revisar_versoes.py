@@ -6,12 +6,13 @@ from pathlib import Path
 import coletar_torrents as planeta
 import coletar_baixetorrent as baixe
 import coletar_animestorrents as anime
+import coletar_torrentfilmeshd as torrenthd
 import deduplicar
 
 DB = Path(__file__).resolve().parent / 'progresso_torrents.sqlite3'
-LOCKS = {'planeta': threading.Lock(), 'baixe': threading.Lock(), 'anime': threading.Lock()}
+LOCKS = {'planeta': threading.Lock(), 'baixe': threading.Lock(), 'anime': threading.Lock(), 'torrenthd': threading.Lock()}
 # Compartilha o limite de requisições com a busca automática por novidades.
-for module, name in ((planeta, 'planeta'), (baixe, 'baixe'), (anime, 'anime')):
+for module, name in ((planeta, 'planeta'), (baixe, 'baixe'), (anime, 'anime'), (torrenthd, 'torrenthd')):
     original = module.fetch
     def wrapper(*args, _original=original, _lock=LOCKS[name], **kwargs):
         with _lock:
@@ -58,8 +59,8 @@ def guardar(db, fonte, url, candidatos):
     return added
 
 def extrair(fonte,url,robots):
-    if fonte in ('baixe','anime'):
-        modulo=baixe if fonte=='baixe' else anime
+    if fonte in ('baixe','anime','torrenthd'):
+        modulo={'baixe':baixe,'anime':anime,'torrenthd':torrenthd}[fonte]
         p=modulo.Post();p.feed(modulo.obter(url,robots).decode('utf8','replace'))
         if not p.title: raise ValueError('Página sem título reconhecido')
         return [(link,(idioma.lower().replace(' ','_') if idioma else 'sem_idioma'),str(i),qualidade,label,tamanho) for i,(link,idioma,qualidade,tamanho,label) in enumerate(p.variants)]
@@ -79,7 +80,7 @@ def extrair(fonte,url,robots):
     for link in p.links-direct: result.append((link,'sem_idioma',deduplicar.identificador(link) or __import__('hashlib').sha256(link.encode()).hexdigest(),'','',''))
     return result
 
-def rotina_individual(stop, pronto_planeta, pronto_baixe, pronto_anime):
+def rotina_individual(stop, pronto_planeta, pronto_baixe, pronto_anime, pronto_torrenthd):
     with sqlite3.connect(DB,timeout=30) as db:
         schema(db); db.execute("UPDATE revisao_individual SET estado='pendente' WHERE estado='verificando'"); db.commit()
     while not stop.is_set():
@@ -88,7 +89,7 @@ def rotina_individual(stop, pronto_planeta, pronto_baixe, pronto_anime):
                 schema(db)
                 row=None
                 for candidato in db.execute("SELECT url,fonte,tentativas FROM revisao_individual WHERE estado='pendente' AND proxima<=? ORDER BY rowid",(time.time(),)).fetchall():
-                    if {'baixe':pronto_baixe,'anime':pronto_anime,'planeta':pronto_planeta}[candidato[1]](db):
+                    if {'baixe':pronto_baixe,'anime':pronto_anime,'planeta':pronto_planeta,'torrenthd':pronto_torrenthd}[candidato[1]](db):
                         row=candidato; break
                 if not row:
                     stop.wait(10); continue
@@ -97,6 +98,7 @@ def rotina_individual(stop, pronto_planeta, pronto_baixe, pronto_anime):
                 try:
                     if fonte=='baixe': robots=baixe.robot()
                     elif fonte=='anime': robots=anime.robot()
+                    elif fonte=='torrenthd': robots=torrenthd.robot()
                     else:
                         robots=RobotFileParser();robots.parse(planeta.fetch(urljoin(planeta.BASE,'robots.txt')).decode('utf8','replace').splitlines())
                     candidatos=extrair(fonte,url,robots)

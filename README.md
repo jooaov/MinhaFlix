@@ -1,4 +1,4 @@
-# MinhaFlix
+# Draquinaflix
 
 Catálogo pessoal para PC, telefone e Roku, com metadados TMDB, importadores, qBittorrent e downloads diretos.
 
@@ -21,3 +21,9 @@ A opção `xb` impede substituir um banco existente. A cópia pode ser atualizad
 Configure o qBittorrent, as credenciais TMDB e o endereço da rede local antes de iniciar o servidor. Dados sensíveis são mantidos localmente e não acompanham este repositório. O aplicativo Roku precisa de um arquivo local `roku_app/components/config.brs`; `gerar_roku.py` gera esse arquivo e o pacote usando as configurações do computador.
 
 O projeto utiliza Python, FFmpeg e as dependências indicadas pelos imports. A interface do qBittorrent deve estar ativa na porta esperada pela configuração do servidor.
+
+## Iniciar no Windows
+
+No computador configurado, abra o atalho **Draquinaflix** na área de trabalho para iniciar o servidor e abrir o site. O servidor usa as credenciais locais já configuradas para a interface web do qBittorrent. Se ainda não foram configuradas, execute `abrir_catalogo.bat` para informá-las. O servidor e o computador precisam permanecer ligados enquanto o site ou o app Roku estiverem em uso.
+
+O endereço no Roku é configurado localmente ao gerar o pacote; ajuste `gerar_roku.py` se o IP do servidor mudar. As credenciais do TMDB e do SubDL são armazenadas localmente e não acompanham o repositório.

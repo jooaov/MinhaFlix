@@ -1,5 +1,7 @@
-title=Meu Catalogo
+title=Draquinaflix
 major_version=1
 minor_version=0
-build_version=00008
+build_version=00009
 ui_resolutions=hd
+mm_icon_focus_hd=pkg:/images/icon_hd.jpg
+mm_icon_focus_fhd=pkg:/images/icon_focus.jpg

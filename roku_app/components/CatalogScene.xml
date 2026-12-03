@@ -3,9 +3,12 @@
 <script type="text/brightscript" uri="pkg:/components/config.brs" />
 <script type="text/brightscript" uri="pkg:/components/CatalogScene.brs" />
 <children>
-  <Rectangle width="1280" height="720" color="0x101116FF" />
-  <Label id="header" translation="[60,35]" width="1160" height="55" font="font:LargeBoldSystemFont" text="MEU CATÁLOGO" color="0xFFFFFFFF" />
-  <Label id="hint" translation="[60,100]" width="1120" height="50" text="OK: selecionar   •   Voltar: menu anterior" />
+  <Rectangle width="1280" height="720" color="0x171323FF" />
+  <Rectangle translation="[0,0]" width="1280" height="125" color="0x292039FF" />
+  <Poster id="mascot" translation="[55,18]" width="90" height="68" uri="pkg:/images/draquina.jpg" loadDisplayMode="scaleToZoom" />
+  <Label id="brand" translation="[160,24]" width="440" height="30" font="font:MediumBoldSystemFont" text="DRAQUINAFLIX  •  MIAU" color="0xDFC9FFFF" />
+  <Label id="header" translation="[160,55]" width="1000" height="55" font="font:LargeBoldSystemFont" text="DRAQUINAFLIX" color="0xFFFFFFFF" />
+  <Label id="hint" translation="[60,105]" width="1120" height="50" text="OK: selecionar   •   Voltar: menu anterior" />
   <LabelList id="list" translation="[55,160]" itemSize="[790,55]" numRows="9" vertFocusAnimationStyle="fixedFocusWrap" />
   <PosterGrid id="grid" translation="[65,165]" basePosterSize="[160,230]" itemSpacing="[35,65]" numColumns="6" numRows="2" caption1NumLines="1" caption2NumLines="1" loadingBitmapUri="pkg:/images/placeholder.png" failedBitmapUri="pkg:/images/placeholder.png" visible="false" />
   <Poster id="poster" translation="[900,175]" width="280" height="420" loadDisplayMode="scaleToFit" />

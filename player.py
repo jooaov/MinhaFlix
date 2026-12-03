@@ -16,6 +16,7 @@ FLAGS=0x08000000
 def db():
     c=sqlite3.connect(DB,timeout=10)
     c.execute('CREATE TABLE IF NOT EXISTS historico(id TEXT PRIMARY KEY, posicao REAL NOT NULL, duracao REAL NOT NULL, atualizado REAL NOT NULL)')
+    c.execute('CREATE TABLE IF NOT EXISTS historico_contexto(id TEXT PRIMARY KEY, titulo TEXT NOT NULL, pagina TEXT NOT NULL, fonte TEXT NOT NULL, imagem TEXT NOT NULL, episodio TEXT NOT NULL, arquivo TEXT NOT NULL, hash TEXT NOT NULL)')
     c.execute('CREATE TABLE IF NOT EXISTS convertidos(id TEXT PRIMARY KEY, hash TEXT NOT NULL, original TEXT NOT NULL, convertido TEXT NOT NULL)')
     return c
 
@@ -58,12 +59,17 @@ def biblioteca(itens, torrents, arquivos):
             convertido=next((Path(q[3]).resolve() for q in convertidos if q[0]==vid and q[1]==h),None)
             if convertido and convertido.is_file() and convertido.is_relative_to(base):p=convertido
             if not p.is_file():continue
-            registro[vid]={'path':p,'base':base,'hash':h,'original':str(base / rel)}
+            registro[vid]={'path':p,'base':base,'hash':h,'original':str(base / rel),'titulo':item['nome'],'pagina':item['pagina'],'fonte':item['fonte'],'imagem':item['imagem'],'episodio':item.get('episodio',''),'arquivo':p.name}
             lista.append({'id':vid,'titulo':item['nome'],'pagina':item['pagina'],'fonte':item['fonte'],'imagem':item['imagem'],'episodio':item.get('episodio',''),'arquivo':p.name,'hash':h})
     with LOCK:
         VIDEOS.clear();VIDEOS.update(registro)
     with closing(db()) as c:hist={x[0]:{'posicao':x[1],'duracao':x[2],'atualizado':x[3]} for x in c.execute('SELECT id,posicao,duracao,atualizado FROM historico')}
     for x in lista:x['historico']=hist.get(x['id'])
+    with closing(db()) as c:
+        for x in lista:
+            if x['historico']:
+                c.execute('INSERT OR IGNORE INTO historico_contexto VALUES (?,?,?,?,?,?,?,?)',(x['id'],x['titulo'],x['pagina'],x['fonte'],x['imagem'],x.get('episodio',''),x['arquivo'],x['hash']))
+        c.commit()
     return lista
 
 def video(vid):
@@ -139,4 +145,8 @@ def progresso(vid,posicao,duracao):
     if not math.isfinite(p) or not math.isfinite(d) or p<0 or d<0 or p>7*86400 or d>7*86400:raise ValueError('Posição inválida')
     if d and p>d+5:raise ValueError('Posição inválida')
     with closing(db()) as c:
-        c.execute('INSERT OR REPLACE INTO historico VALUES (?,?,?,?)',(vid,p,d,time.time()));c.commit()
+        c.execute('INSERT OR REPLACE INTO historico VALUES (?,?,?,?)',(vid,p,d,time.time()))
+        with LOCK:info=VIDEOS.get(vid,{}).copy()
+        if info.get('pagina'):
+            c.execute('INSERT OR REPLACE INTO historico_contexto VALUES (?,?,?,?,?,?,?,?)',(vid,info.get('titulo',''),info['pagina'],info.get('fonte',''),info.get('imagem',''),info.get('episodio',''),info.get('arquivo',''),info.get('hash','')))
+        c.commit()

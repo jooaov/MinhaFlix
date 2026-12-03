@@ -1,5 +1,5 @@
 """Inspeciona e extrai ZIP/RAR com validação de caminhos e sem sobrescrever."""
-import os, re, shutil, stat, zipfile
+import os, re, shutil, stat, tempfile, zipfile
 from pathlib import Path, PureWindowsPath
 import rarfile
 rarfile.UNRAR_TOOL=r'C:\Program Files\WinRAR\UnRAR.exe'
@@ -39,7 +39,16 @@ def extrair(arquivo):
             if key in nomes:raise ValueError('O arquivo contém nomes duplicados.')
             nomes.add(key)
         if total>shutil.disk_usage(arquivo.parent).free:raise ValueError('Espaço em disco insuficiente para extrair.')
-        destino.mkdir()
-        pacote.extractall(destino)
-        return str(destino)
+        # Extract into a private sibling folder; publish only after success.
+        raiz=arquivo.parent.resolve()
+        temporario=Path(tempfile.mkdtemp(prefix='.extraindo_',dir=raiz)).resolve()
+        if temporario.parent!=raiz:raise ValueError('Pasta temporária inválida.')
+        try:
+            pacote.extractall(temporario)
+            if destino.exists():raise ValueError('A pasta de destino já existe: '+str(destino))
+            os.rename(temporario,destino)
+            return str(destino)
+        finally:
+            if temporario.exists() and temporario.parent==raiz and temporario.name.startswith('.extraindo_'):
+                shutil.rmtree(temporario)
     finally:pacote.close()

@@ -11,6 +11,7 @@ DB=ROOT/'assistir_temporario.sqlite3'
 LOCK=threading.RLock()
 CTX={}
 CLEANING=set()
+ETA_DIRETO={}
 EXPIRAR=150
 
 def configurar(**kwargs):
@@ -78,7 +79,7 @@ def iniciar(item):
    gravar(s);return {'sessao':sid,'mensagem':'Preparando vídeo para assistir...'}
   except Exception:
    # Cleanup is restricted to the newly-created session and a verified temporary torrent.
-   s['encerrando']=True;gravar(s);solicitar_limpeza(s);raise
+   s['encerrando']=True;ETA_DIRETO.pop(sid,None);gravar(s);solicitar_limpeza(s);raise
 
 def hist(vid):
  with closing(player.db()) as c:r=c.execute('SELECT posicao,duracao,atualizado FROM historico WHERE id=?',(vid,)).fetchone()
@@ -89,8 +90,25 @@ def remap_direct(v,item):
  old=v['id'];vid=hashlib.sha256(('animefire\n'+item['hash']).encode()).hexdigest()
  with player.LOCK:
   info=player.VIDEOS.get(old)
-  if info:player.VIDEOS[vid]=dict(info)
+  if info:player.VIDEOS[vid]=dict(info,titulo=item['nome'],pagina=item['pagina'],fonte=item['fonte'],imagem=item['imagem'],episodio=item['episodio'],arquivo=v['arquivo'])
  v.update({'id':vid,'historico':hist(vid),'temporario':True});return v
+
+def estimativa_direta(sid, progresso, estado):
+ # Sem tamanho total no AnimeFire: estima a partir da evolução observada.
+ agora=time.monotonic()
+ with LOCK:
+  amostras=ETA_DIRETO.setdefault(sid,[])
+  if estado!='downloading' or progresso>=0.98:
+   amostras.clear();return None
+  amostras.append((agora,float(progresso)))
+  while len(amostras)>1 and agora-amostras[0][0]>120:amostras.pop(0)
+  if len(amostras)<2 or agora-amostras[0][0]<10:return None
+  inicio,valor=amostras[0];delta=progresso-valor
+  ultima_mudanca=amostras[0][0]
+  for anterior,atual in zip(amostras,amostras[1:]):
+   if atual[1]>anterior[1]:ultima_mudanca=atual[0]
+  if delta<=0 or agora-ultima_mudanca>=30:return None
+  return max(1,round((1-progresso)*(agora-inicio)/delta))
 
 def status(sid):
  with LOCK:
@@ -108,14 +126,20 @@ def status(sid):
    state=anime.estado().get(s['temp_hash'],{})
   if state.get('state')=='error':return {'estado':'erro','mensagem':state.get('erro') or 'Falha no download.'}
   if state.get('state')=='complete' and not op:return {'estado':'erro','mensagem':'Arquivo concluído não encontrado.'}
-  return {'estado':'pronto' if op else 'preparando','progresso':state.get('progress',0),'videos':[remap_direct(v,item) for v in op]}
+  progresso=state.get('progress',0)
+  eta=estimativa_direta(sid,progresso,state.get('state')) if not op else None
+  return {'estado':'pronto' if op else 'preparando','progresso':progresso,'tempo_restante_segundos':eta,'videos':[remap_direct(v,item) for v in op]}
  t=com_hash(s['original'])
  if not t:return {'estado':'preparando','progresso':0,'videos':[]}
  if t.get('state','').lower() in ('error','missingfiles'):return {'estado':'erro','mensagem':'O torrent não pôde ser baixado.'}
  progresso=t.get('progress',0); estado_torrent=t.get('state','').lower(); fontes=t.get('num_seeds',0) or 0
  if progresso>=1:
   def arquivos(h):return json.loads(qbit('torrents/files?'+urllib.parse.urlencode({'hash':h})))
-  op=player.biblioteca([item],[t],arquivos)
+  files=arquivos(s['original'])
+  extrac=CTX['extrair_auto'](t,files)
+  if extrac['estado']=='em_andamento':return {'estado':'preparando','progresso':1,'mensagem':'Download concluído. Extraindo arquivos compactados...','videos':[]}
+  if extrac['estado']=='erro':return {'estado':'erro','mensagem':'Falha ao extrair: '+extrac['mensagem']}
+  op=player.biblioteca([item],[t],lambda h:files)
   if not op:return {'estado':'erro','mensagem':'Não há vídeo compatível neste torrent.'}
   mensagem='Vídeo pronto.'
  else:
@@ -130,8 +154,10 @@ def status(sid):
    velocidade=(t.get('dlspeed',0) or 0)/1048576
    mensagem='Baixando: %.1f MB/s · %d fonte(s) conectada(s). A reprodução começa após 100%%.'%(velocidade,fontes)
 
+ eta=t.get('eta')
+ if op or progresso>=1 or not t.get('dlspeed') or not isinstance(eta,(int,float)) or not 0<eta<8640000:eta=None
  for v in op:v['temporario']=True
- return {'estado':'pronto' if op else 'preparando','progresso':progresso,'mensagem':mensagem,'videos':op}
+ return {'estado':'pronto' if op else 'preparando','progresso':progresso,'mensagem':mensagem,'tempo_restante_segundos':eta,'videos':op}
 
 def liberar(sid,vid=None,posicao=None,duracao=None):
  with LOCK:
@@ -141,7 +167,7 @@ def liberar(sid,vid=None,posicao=None,duracao=None):
   if vid and posicao is not None and duracao is not None:
    try:status(sid);player.progresso(vid,posicao,duracao)
    except Exception:pass
-  s['encerrando']=True;gravar(s)
+  s['encerrando']=True;ETA_DIRETO.pop(sid,None);gravar(s)
  solicitar_limpeza(s)
 
 def solicitar_limpeza(s):
@@ -153,6 +179,7 @@ def solicitar_limpeza(s):
 def limpar(s):
  try:
   sid=s['id'];folder=pasta(sid)
+  if not s.get('direto'):CTX['aguardar_extracao'](s['original'])
   if not s.get('direto'):CTX['stop_hls'](s['original'])
   if s.get('proprio') and s.get('direto'):
    temp=dict(s['item'],hash=s['temp_hash'])
@@ -185,6 +212,7 @@ def limpar(s):
     for vid,info in list(player.VIDEOS.items()):
      if (s.get('direto') and info.get('hash')==s.get('temp_hash')) or (not s.get('direto') and Path(info.get('base','')).resolve()==folder):player.VIDEOS.pop(vid,None)
   if folder.exists():shutil.rmtree(folder)
+  if s.get('proprio') and not s.get('direto'):CTX['limpar_extracoes'](s['original'],folder)
   with closing(db()) as c:c.execute('DELETE FROM sessoes WHERE id=?',(sid,));c.commit()
  except Exception as e:
   print('Não foi possível limpar a sessão temporária:',type(e).__name__,str(e)[:250],flush=True)

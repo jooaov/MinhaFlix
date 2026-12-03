@@ -9,6 +9,7 @@ sub init()
     m.poster = m.top.findNode("poster")
     m.message = m.top.findNode("message")
     m.video = m.top.findNode("video")
+    m.captionShift = 0
     m.synopsis = m.top.findNode("synopsis")
     m.storage = m.top.findNode("storage")
     m.storageTimer = m.top.findNode("storageTimer")
@@ -32,9 +33,9 @@ sub init()
     m.video.observeField("state", "videoState")
     m.video.observeField("position", "videoPosition")
     m.video.notificationInterval = 15
-    m.page = 0 : m.query = "" : m.sort = "nome" : m.genre = "" : m.mode = "menu" : m.lastPosition = 0
-    showMenu()
-    request("/", "", "warm")
+    m.actor = "" : m.page = 0 : m.query = "" : m.sort = "nome" : m.genre = "" : m.mode = "menu" : m.lastPosition = 0
+    m.continuar = [] : m.continuarCount = 0 : m.favoritosAtivo = false
+    loadCatalog()
 end sub
 sub refreshStorage()
     if m.storageTask <> invalid then return
@@ -88,7 +89,7 @@ sub showGrid(title as string, rows as object, focusIndex = 0 as integer)
     if rows.count() > 0 and focusIndex >= 0 and focusIndex < rows.count() then m.grid.jumpToItem = focusIndex
     m.grid.setFocus(true)
     m.gridUpdating = false
-    m.message.text = "Desça para carregar mais | *: atualizar título | Voltar: menu"
+    m.message.text = "OK: abrir detalhes | Desça para mais | *: menu"
 end sub
 sub gridFocused()
     if m.gridUpdating or m.mode <> "catalog" or not m.grid.visible or m.rows = invalid then return
@@ -98,10 +99,10 @@ sub loadMore()
     if m.pageTask <> invalid or not m.hasMore then return
     m.pageTask = CreateObject("roSGNode", "RequestTask")
     m.pageTask.base = m.base : m.pageTask.token = m.token
-    m.pageTask.path = "/api/roku/catalogo?pagina=" + (m.page+1).toStr() + "&ordem=" + m.sort + "&genero=" + m.genre + "&busca=" + m.query
+    m.pageTask.path = "/api/roku/catalogo?favoritos=" + favoritoParam() + "&pagina=" + (m.page+1).toStr() + "&ordem=" + m.sort + "&genero=" + m.genre + "&ator=" + m.actor + "&busca=" + m.query
     m.pageTaskGeneration = m.catalogGeneration
     m.pageTask.observeField("result", "moreResponse")
-    m.message.text = "Carregando mais títulos..."
+    m.message.text = "Pantufando 🐾"
     m.pageTask.control = "RUN"
 end sub
 sub moreResponse()
@@ -131,7 +132,8 @@ sub moreResponse()
     if rows.count() > 122 and foco >= 40
         old = rows
         rows = [{label:"Ver títulos anteriores", action:"older"}]
-        start = 40
+        start = 40 + m.continuarCount
+        m.continuarCount = 0
         if old[0].action = "older" then start = 41
         for j = start to old.count()-1
             rows.push(old[j])
@@ -140,14 +142,14 @@ sub moreResponse()
         m.firstPage = m.firstPage + 1
     end if
     if foco >= rows.count() then foco = rows.count()-1
-    showGrid("CATÁLOGO", rows, foco)
+    if m.favoritosAtivo then showGrid("FAVORITOS", rows, foco) else showGrid("CATÁLOGO", rows, foco)
 end sub
 sub gridSelected()
     chooseItem(m.grid.itemSelected)
 end sub
 sub showMenu()
     m.mode = "menu"
-    showList("MEU CATÁLOGO", [{label:"Catálogo", action:"catalog"}, {label:"Buscar título", action:"search"}, {label:"Ordenar catálogo", action:"sort"}, {label:"Filtrar por gênero", action:"genre"}, {label:"Downloads", action:"downloads"}, {label:"Assistir / continuar assistindo", action:"library"}, {label:"Atualizar repositório", action:"refresh"}, {label:"Sobre / créditos TMDB", action:"credits"}])
+    showList("DRAQUINAFLIX", [{label:"Catálogo", action:"catalog"}, {label:"Favoritos", action:"favorites"}, {label:"Continuar assistindo", action:"continueList"}, {label:"Buscar título", action:"search"}, {label:"Ordenar catálogo", action:"sort"}, {label:"Filtrar por gênero", action:"genre"}, {label:"Downloads", action:"downloads"}, {label:"Assistir / continuar assistindo", action:"library"}, {label:"Atualizar repositório", action:"refresh"}, {label:"Sobre / créditos TMDB", action:"credits"}])
 end sub
 sub refreshDownloads()
     if m.mode = "downloads" and not m.video.visible and m.task = invalid
@@ -163,17 +165,21 @@ sub request(path as string, payload as string, kind as string)
     m.task.base = m.base : m.task.token = m.token : m.task.path = path : m.task.payload = payload
     m.pending = kind
     m.task.observeField("result", "response")
-    if kind <> "downloadsAuto" then m.message.text = "Carregando..."
+    if kind <> "downloadsAuto" then m.message.text = "Pantufando 🐾"
     m.task.control = "RUN"
 end sub
 function enc(s as string) as string
     return s
 end function
+function favoritoParam() as string
+    if m.favoritosAtivo then return "1"
+    return "0"
+end function
 sub loadCatalog()
     m.catalogGeneration = m.catalogGeneration + 1
     m.firstPage = m.page
     m.mode = "catalog"
-    request("/api/roku/catalogo?pagina=" + m.page.toStr() + "&ordem=" + m.sort + "&genero=" + m.genre + "&busca=" + m.query, "", "catalog")
+    request("/api/roku/catalogo?favoritos=" + favoritoParam() + "&pagina=" + m.page.toStr() + "&ordem=" + m.sort + "&genero=" + m.genre + "&ator=" + m.actor + "&busca=" + m.query, "", "catalog")
 end sub
 sub selected()
     chooseItem(m.list.itemSelected)
@@ -182,7 +188,9 @@ sub chooseItem(i as integer)
     if i < 0 or i >= m.rows.count() then return
     r = m.rows[i]
     if m.mode = "menu"
-        if r.action = "catalog" then m.query = "" : m.page = 0 : loadCatalog()
+        if r.action = "catalog" then m.favoritosAtivo = false : m.query = "" : m.page = 0 : loadCatalog()
+        if r.action = "continueList" then request("/api/continuar", "", "continueList") : return
+        if r.action = "favorites" then m.favoritosAtivo = true : m.query = "" : m.genre = "" : m.actor = "" : m.page = 0 : loadCatalog() : return
         if r.action = "search" then searchDialog()
         if r.action = "sort" then showSort()
         if r.action = "genre" then request("/api/roku/generos", "", "genres")
@@ -190,6 +198,11 @@ sub chooseItem(i as integer)
         if r.action = "library" then request("/api/biblioteca", "", "library")
         if r.action = "refresh" then request("/api/atualizar-repositorio", "{}", "refresh")
         if r.action = "credits" then showCredits()
+    else if m.mode = "continueList"
+        if r.data <> invalid
+            m.item = r.data : m.selectedPage = invalid
+            request("/api/roku/ficha?url=" + m.item.pagina, "", "ficha")
+        end if
     else if m.mode = "sorting"
         m.sort = r.action : m.page = 0 : m.query = "" : loadCatalog()
     else if m.mode = "genres"
@@ -207,13 +220,20 @@ sub chooseItem(i as integer)
         if r.action = "versions" then showTitleVersions() : return
         if r.action = "watchTemp" then showTempVersions() : return
         if r.action = "cast" then showCast() : return
+        if r.action = "subtitles" then buscarLegendasRoku(false) : return
         if r.action = "episodes" then showEpisodes() : return
         if r.action = "review" then request("/api/revisar-titulo", FormatJson({pagina:m.item.pagina}), "review") : return
+        if r.action = "seasonEntry" then m.season = r.data : showSeasonDetail() : return
+        if r.action = "episodeEntry" then m.episode = r.data : showEpisodeDetail() : return
+    else if m.mode = "subtitleResults"
+        if r.data <> invalid then request("/api/legendas/baixar", FormatJson({pagina:m.subtitleContext.pagina,nome:m.subtitleContext.nome,temporada:m.subtitleContext.temporada,episodio:m.subtitleContext.episodio,id:r.data.id}), "subtitleDownloaded")
     else if m.mode = "tempVersions"
         if r.data <> invalid then request("/api/assistir/iniciar", FormatJson({id:r.data.id}), "tempStarted")
     else if m.mode = "tempVideos"
         if r.data <> invalid then m.currentVideo = r.data : showTempPlaybackActions()
     else if m.mode = "tempVideoActions"
+        if r.action = "captionPlus" then m.captionShift = m.captionShift + 1 : showTempPlaybackActions() : return
+        if r.action = "captionMinus" then m.captionShift = m.captionShift - 1 : showTempPlaybackActions() : return
         m.startFromZero = r.action = "restart" : playVideo()
     else if m.mode = "tempPreparing"
         if r.action = "cancel" then stopTemp() : showDetails()
@@ -232,14 +252,30 @@ sub chooseItem(i as integer)
         if r.data = invalid then return
         m.currentVideo = r.data : showTitlePlaybackActions()
     else if m.mode = "titlePlaybackActions"
+        if r.action = "captionPlus" then m.captionShift = m.captionShift + 1 : showTitlePlaybackActions() : return
+        if r.action = "captionMinus" then m.captionShift = m.captionShift - 1 : showTitlePlaybackActions() : return
         m.startFromZero = r.action = "restart"
         playVideo()
     else if m.mode = "cast"
         return
     else if m.mode = "episodes"
         if r.data <> invalid then m.episode = r.data : showEpisodeDetail()
+    else if m.mode = "seasonDetail"
+        if r.action = "seasonVersions" then m.seasonVersions = r.data : showSeasonVersions() : return
+        if r.action = "episodeEntry" then m.episode = r.data : showEpisodeDetail() : return
+    else if m.mode = "seasonVersions"
+        if r.data <> invalid then m.selectedVersion = r.data : showSeasonVersionActions()
+    else if m.mode = "seasonVersionActions"
+        if r.action = "watch" then request("/api/assistir/iniciar", FormatJson({id:m.selectedVersion.id}), "tempStarted") : return
+        if r.action = "download" then request("/api/baixar", FormatJson({id:m.selectedVersion.id}), "titleAdded") : return
+        if r.action = "manage" then m.download = m.selectedVersion.download : showTitleDownloadActions() : return
     else if m.mode = "episodeDetail"
-        showEpisodes()
+        if r.action = "epSubtitles" then buscarLegendasRoku(true) : return
+        if r.action = "epPlay" and r.data <> invalid then m.currentVideo = r.data : showTitlePlaybackActions() : return
+        if r.action = "epWatch" and r.data <> invalid then request("/api/assistir/iniciar", FormatJson({id:r.data.id}), "tempStarted") : return
+        if r.action = "epDownload" and r.data <> invalid then request("/api/baixar", FormatJson({id:r.data.id}), "titleAdded") : return
+        if r.action = "epManage" and r.data <> invalid then m.download = r.data.download : showTitleDownloadActions() : return
+        showDetails()
     else if m.mode = "versions"
         if r.action = "review" then request("/api/revisar-titulo", FormatJson({pagina:m.item.pagina}), "review") : return
         request("/api/baixar", FormatJson({id:r.data.id}), "added")
@@ -256,6 +292,8 @@ sub chooseItem(i as integer)
         m.currentVideo = r.data
         showVideoActions()
     else if m.mode = "videoActions"
+        if r.action = "captionPlus" then m.captionShift = m.captionShift + 1 : showVideoActions() : return
+        if r.action = "captionMinus" then m.captionShift = m.captionShift - 1 : showVideoActions() : return
         if r.action = "play" then m.startFromZero = false : playVideo()
         if r.action = "convert" then confirmAction("Converter para MP4 e apagar o original? O torrent será pausado.", "convert")
     end if
@@ -277,22 +315,43 @@ sub response()
     raw = m.task.result : code = m.task.status : kind = m.pending
     m.task = invalid
     if code < 200 or code >= 300
+        if kind = "subtitlePlay" then m.playSubtitles = [] : iniciarVideo() : return
         m.message.text = "Erro " + code.toStr() + ": " + raw
         return
     end if
     d = ParseJson(raw)
     rows = []
-    if kind = "warm"
+    if kind = "subtitleResults"
+        for each legend in d : rows.push({label:legend.nome,data:legend}) : end for
+        if rows.count() = 0 then rows.push({label:"Nenhuma legenda PT-BR encontrada"})
+        m.mode = "subtitleResults" : showList("BAIXAR LEGENDA PT-BR", rows)
+        return
+    else if kind = "subtitleDownloaded"
+        m.message.text = "Legenda salva. Use o botão * no player para ativar."
+        return
+    else if kind = "subtitlePlay"
+        m.playSubtitles = d : iniciarVideo() : return
+    else if kind = "warm"
         m.message.text = "Servidor conectado. OK: selecionar"
         return
     else if kind = "catalog"
         m.hasMore = d.mais
+        m.continuarCount = 0
         for each x in d.itens
             rows.push({label:x.nome, data:x, page:m.page})
         end for
         if m.firstPage > 0 then rows.unshift({label:"Ver títulos anteriores", action:"older"})
         if d.mais then rows.push({label:"Carregar mais", action:"more"})
-        m.mode = "catalog" : showGrid("CATÁLOGO", rows)
+        m.mode = "catalog"
+        if m.favoritosAtivo then showGrid("FAVORITOS", rows) else showGrid("CATÁLOGO", rows)
+        if rows.count() = 0 and m.favoritosAtivo then m.message.text = "Nenhum favorito. Adicione títulos pelo site no PC ou telefone."
+    else if kind = "continueList"
+        for each v in d
+            x = {nome:v.titulo,pagina:v.pagina,fonte:v.fonte,imagem:v.imagem}
+            rows.push({label:v.titulo + " | " + v.episodio,data:x})
+        end for
+        if rows.count() = 0 then rows.push({label:"Nenhum título em andamento"})
+        m.mode = "continueList" : showList("CONTINUAR ASSISTINDO", rows)
     else if kind = "genres"
         rows = [{label:"Todos os gêneros",action:""}]
         for each g in d
@@ -325,7 +384,7 @@ sub response()
         if kind = "downloadsAuto" and m.mode <> "downloads" then return
         for each x in d
             pct = int(x.progress * 100)
-            rows.push({label:x.nome + " " + x.episodio + "  |  " + pct.toStr() + "%  " + x.state, data:x})
+            rows.push({label:x.nome + " " + x.episodio + "  |  " + pct.toStr() + "%  " + estadoDownload(x), data:x})
         end for
         if kind = "downloadsAuto"
             ' Atualiza os textos sem tirar o foco do controle; reconstrói se a lista mudou.
@@ -382,6 +441,10 @@ sub refreshDetails()
     end if
 end sub
 function estadoDownload(t as object) as string
+    if t.progress >= 1 and t.extracao <> invalid
+        if t.extracao.estado = "em_andamento" then return "Extraindo arquivos"
+        if t.extracao.estado = "erro" then return "Erro ao extrair: " + t.extracao.mensagem
+    end if
     if t.progress >= 1 then return "Concluído"
     state = LCase(t.state)
     if Instr(1,state,"paused") > 0 or Instr(1,state,"stopped") > 0 then return "Pausado"
@@ -412,9 +475,15 @@ sub showDetails()
     end if
     rows.push({label:"Downloads e outras fontes",action:"versions"})
     rows.push({label:"▶ Assistir (cache temporário)",action:"watchTemp"})
+    rows.push({label:"Baixar legenda PT-BR",action:"subtitles"})
     rows.push({label:"Elenco",action:"cast"})
     if m.metadata <> invalid and m.metadata.tipo = "tv" then rows.push({label:"Episódios da temporada (TMDB)",action:"episodes"})
     rows.push({label:"Atualizar este título",action:"review"})
+    if m.ficha.temporadas <> invalid
+        for each season in m.ficha.temporadas
+            rows.push({label:"Temporada " + season.toStr(),action:"seasonEntry",data:season})
+        end for
+    end if
     showList(m.item.nome, rows)
     m.list.numRows = 5
     if oldFocus >= 0 and oldFocus < rows.count() then m.list.jumpToItem = oldFocus
@@ -461,6 +530,7 @@ sub showTempVersions()
     rows = []
     for each v in m.ficha.versoes
         label = v.fonte + " | " + v.episodio + " " + v.idioma + " " + v.qualidade
+        if v.direto = true then label = label + " | Download direto"
         rows.push({label:label,data:v})
     end for
     if rows.count() = 0 then rows.push({label:"Nenhuma fonte disponível"})
@@ -471,6 +541,8 @@ sub showTempPlaybackActions()
     rows = []
     if m.currentVideo.historico <> invalid and m.currentVideo.historico.posicao > 3 then rows.push({label:"Continuar de onde parei",action:"resume"})
     rows.push({label:"Começar do zero",action:"restart"})
+    rows.push({label:"Legenda: adiantar 1 segundo (ajuste " + m.captionShift.toStr() + "s)",action:"captionMinus"})
+    rows.push({label:"Legenda: atrasar 1 segundo",action:"captionPlus"})
     m.mode = "tempVideoActions" : showList(m.currentVideo.arquivo,rows)
 end sub
 sub pollTemp()
@@ -500,8 +572,18 @@ sub tempStatusDone()
     else if m.mode = "tempPreparing" and d.progresso <> invalid
         m.message.text = "Preparando vídeo: " + int(d.progresso*100).toStr() + "%"
         if d.mensagem <> invalid and d.mensagem <> "" then m.message.text = m.message.text + " | " + d.mensagem
+        if d.progresso < 1 then m.message.text = m.message.text + " | Tempo restante: " + tempoRestante(d.tempo_restante_segundos)
     end if
 end sub
+function tempoRestante(segundos as dynamic) as string
+    if segundos = invalid then return "calculando"
+    if segundos <= 0 then return "calculando"
+    minutos = int((segundos + 59) / 60)
+    if minutos < 60 then return minutos.toStr() + " min"
+    horas = int(minutos / 60) : resto = minutos mod 60
+    if resto = 0 then return horas.toStr() + " h"
+    return horas.toStr() + " h " + resto.toStr() + " min"
+end function
 sub stopTemp()
     if m.tempSession = invalid then return
     m.tempTimer.control = "stop"
@@ -516,7 +598,9 @@ end sub
 sub showTitleVersions()
     rows = []
     for each v in m.ficha.versoes
-        label = v.fonte + " | " + v.episodio + " " + v.idioma + " " + v.qualidade + " " + v.tamanho
+        label = v.fonte + " | " + v.episodio + " " + v.idioma + " " + v.qualidade
+        label = label + " " + v.tamanho
+        if v.direto = true then label = label + " | Download direto"
         if v.download <> invalid then label = label + " | " + estadoDownload(v.download) + " " + int(v.download.progress*100).toStr() + "%" else label = label + " | Disponível"
         rows.push({label:label,data:v})
     end for
@@ -587,6 +671,8 @@ sub showTitlePlaybackActions()
     rows = []
     if m.currentVideo.historico <> invalid and m.currentVideo.historico.posicao > 3 then rows.push({label:"Continuar de onde parei",action:"resume"})
     rows.push({label:"Começar do zero",action:"restart"})
+    rows.push({label:"Legenda: adiantar 1 segundo (ajuste " + m.captionShift.toStr() + "s)",action:"captionMinus"})
+    rows.push({label:"Legenda: atrasar 1 segundo",action:"captionPlus"})
     m.mode = "titlePlaybackActions" : showList(m.currentVideo.arquivo,rows)
 end sub
 sub showSort()
@@ -604,13 +690,64 @@ sub showEpisodes()
     m.mode = "episodes" : showList("EPISÓDIOS | " + m.item.nome, rows)
     m.message.text = "Informações TMDB; episódios podem não estar baixados."
 end sub
+sub showSeasonDetail()
+    rows = [] : versions = []
+    for each v in m.ficha.versoes
+        if v.temporada = m.season then versions.push(v)
+    end for
+    if versions.count() > 0 then rows.push({label:"Fontes e downloads da temporada",action:"seasonVersions",data:versions})
+    if m.ficha.episodios_ficha <> invalid
+        for each ep in m.ficha.episodios_ficha
+            if ep.temporada = m.season then rows.push({label:"EP " + ep.numero.toStr() + " · " + ep.nome,action:"episodeEntry",data:ep})
+        end for
+    end if
+    if rows.count() = 0 then rows.push({label:"Nenhum episódio identificado"})
+    m.mode = "seasonDetail" : showList("TEMPORADA " + m.season.toStr(),rows)
+end sub
+sub showSeasonVersions()
+    rows = []
+    for each v in m.seasonVersions
+        label = v.fonte + " | " + v.episodio + " " + v.idioma + " " + v.qualidade
+        if v.direto = true then label = label + " | Download direto"
+        rows.push({label:label,data:v})
+    end for
+    m.mode = "seasonVersions" : showList("FONTES DA TEMPORADA",rows)
+end sub
+sub showSeasonVersionActions()
+    rows = [{label:"Assistir (cache temporário)",action:"watch"}]
+    if m.selectedVersion.download <> invalid
+        rows.push({label:"Gerenciar download",action:"manage"})
+    else
+        rows.push({label:"Baixar no PC",action:"download"})
+    end if
+    m.mode = "seasonVersionActions" : showList("ESCOLHA UMA AÇÃO",rows)
+end sub
 sub showEpisodeDetail()
     if m.episode = invalid then return
+    ep = m.episode : rows = [{label:"Baixar legenda PT-BR deste episódio",action:"epSubtitles"}]
+    if ep.videos <> invalid
+        for each v in ep.videos
+            label = "▶ " + v.arquivo
+            if v.historico <> invalid then label = "▶ Continuar | " + int(v.historico.posicao/60).toStr() + " min"
+            rows.push({label:label,action:"epPlay",data:v})
+        end for
+    end if
+    if ep.versoes <> invalid
+        for each v in ep.versoes
+            info = v.fonte + " " + v.idioma + " " + v.qualidade
+            rows.push({label:"▶ Assistir | " + info,action:"epWatch",data:v})
+            if v.download <> invalid
+                rows.push({label:"Download: " + estadoDownload(v.download) + " " + int(v.download.progress*100).toStr() + "% | " + info,action:"epManage",data:v})
+            else
+                rows.push({label:"Baixar no PC | " + info,action:"epDownload",data:v})
+            end if
+        end for
+    end if
+    if rows.count() = 0 then rows.push({label:"Nenhuma fonte identificada para este episódio"})
     m.mode = "episodeDetail"
-    showList("EPISÓDIO " + m.episode.numero.toStr() + " | " + m.episode.nome,[{label:"Voltar para episódios"}])
-    m.list.numRows = 1
-    m.poster.uri = m.episode.imagem
-    m.synopsis.visible = true : m.synopsis.text = m.episode.sinopse
+    showList("T" + ep.temporada.toStr() + " · EP " + ep.numero.toStr() + " | " + ep.nome,rows)
+    m.list.numRows = 4 : m.poster.uri = ep.imagem
+    m.synopsis.visible = true : m.synopsis.text = ep.sinopse
     if m.synopsis.text = "" then m.synopsis.text = "Sinopse indisponível."
 end sub
 sub showCast()
@@ -637,6 +774,8 @@ end sub
 sub showVideoActions()
     m.mode = "videoActions"
     rows = [{label:"Assistir / continuar", action:"play"}]
+    rows.push({label:"Legenda: adiantar 1 segundo (ajuste " + m.captionShift.toStr() + "s)",action:"captionMinus"})
+    rows.push({label:"Legenda: atrasar 1 segundo",action:"captionPlus"})
     if m.currentVideo.direto <> true then rows.push({label:"Converter para MP4 e apagar original", action:"convert"})
     showList(m.currentVideo.titulo, rows)
 end sub
@@ -669,11 +808,28 @@ sub searchDone()
     d.close = true
     if button = 0 then m.query = q : m.page = 0 : loadCatalog()
 end sub
+sub buscarLegendasRoku(episodio as boolean)
+    m.subtitleContext = {pagina:m.item.pagina,nome:m.item.nome,temporada:0,episodio:0}
+    if episodio then m.subtitleContext.temporada = m.episode.temporada : m.subtitleContext.episodio = m.episode.numero
+    request("/api/legendas/buscar", FormatJson(m.subtitleContext), "subtitleResults")
+end sub
 sub playVideo()
+    v = m.currentVideo
+    ctx = {pagina:v.pagina,nome:v.titulo,arquivo:v.arquivo,episodio_texto:v.episodio,temporada:0,episodio:0}
+    request("/api/legendas/listar", FormatJson(ctx), "subtitlePlay")
+end sub
+sub iniciarVideo()
     v = m.currentVideo
     node = CreateObject("roSGNode", "ContentNode")
     if v.hls = true and v.url <> invalid then node.url = m.base + v.url else node.url = m.base + "/video/" + v.id
     node.title = v.titulo
+    tracks = []
+    if m.playSubtitles <> invalid
+        for each legend in m.playSubtitles
+            tracks.push({Language:"por",Description:"Português (Brasil) - " + legend.nome,TrackName:m.base + "/legendas/" + legend.id + ".srt?ajuste=" + m.captionShift.toStr()})
+        end for
+    end if
+    if tracks.count() > 0 then node.SubtitleTracks = tracks
     node.HttpHeaders = ["Cookie: acesso=" + m.token]
     name = LCase(v.arquivo)
     if v.hls = true
@@ -732,11 +888,7 @@ end sub
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
     if key = "options" and m.mode = "catalog" and m.grid.visible
-        i = m.grid.itemFocused
-        if i >= 0 and i < m.rows.count() and m.rows[i].data <> invalid
-            m.item = m.rows[i].data
-            request("/api/revisar-titulo", FormatJson({pagina:m.item.pagina}), "review")
-        end if
+        showMenu()
         return true
     end if
     if key = "back"
@@ -746,6 +898,8 @@ function onKeyEvent(key as string, press as boolean) as boolean
             if wasTemp then showDetails()
         else if m.mode = "tempPreparing" or m.mode = "tempVideos" or m.mode = "tempVideoActions"
             stopTemp() : showDetails()
+        else if m.mode = "subtitleResults"
+            if m.subtitleContext.episodio > 0 then showEpisodeDetail() else showDetails()
         else if m.mode = "tempVersions"
             showDetails()
         else if m.mode = "menu"
@@ -756,8 +910,14 @@ function onKeyEvent(key as string, press as boolean) as boolean
             showTitleVersions()
         else if m.mode = "titleVersions" or m.mode = "titleVideos"
             showDetails()
+        else if m.mode = "seasonVersionActions"
+            showSeasonVersions()
+        else if m.mode = "seasonVersions"
+            showSeasonDetail()
+        else if m.mode = "seasonDetail"
+            showDetails()
         else if m.mode = "episodeDetail"
-            showEpisodes()
+            if m.season <> invalid then showSeasonDetail() else showDetails()
         else if m.mode = "versions" or m.mode = "cast" or m.mode = "episodes"
             showDetails()
         else if m.mode = "details"
