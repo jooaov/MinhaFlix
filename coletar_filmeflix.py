@@ -42,7 +42,6 @@ def indexar(url,tipo):
   for link in dict.fromkeys(p.links):
    u=urllib.parse.urlsplit(link);m=re.search(r'-(\d+)x(\d+)/?$',u.path)
    if u.hostname=='filmeflix.surf' and u.path.startswith('/episodios/') and m:episodes.append((link,url,int(m.group(1)),int(m.group(2))))
-  if not episodes:raise ValueError('Nenhum episódio encontrado; será tentado novamente')
  with db() as c:
   existed=bool(c.execute('SELECT 1 FROM titulos WHERE pagina=?',(url,)).fetchone())
   before=c.total_changes
