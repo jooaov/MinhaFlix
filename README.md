@@ -27,3 +27,15 @@ O projeto utiliza Python, FFmpeg e as dependências indicadas pelos imports. A i
 No computador configurado, abra o atalho **Draquinaflix** na área de trabalho para iniciar o servidor e abrir o site. O servidor usa as credenciais locais já configuradas para a interface web do qBittorrent. Se ainda não foram configuradas, execute `abrir_catalogo.bat` para informá-las. O servidor e o computador precisam permanecer ligados enquanto o site ou o app Roku estiverem em uso.
 
 O endereço no Roku é configurado localmente ao gerar o pacote; ajuste `gerar_roku.py` se o IP do servidor mudar. As credenciais do TMDB e do SubDL são armazenadas localmente e não acompanham o repositório.
+
+## FilmeFlix
+
+A importação de filmes e séries pode ser iniciada em segundo plano com `python -u coletar_filmeflix.py`. Ela registra o progresso em `filmeflix_catalogo.sqlite3`, retoma páginas pendentes e não baixa vídeos durante a indexação. Os downloads só começam quando solicitados no catálogo.
+
+No Windows, acompanhe o progresso com:
+
+```powershell
+Get-Content D:\torrents\importacao_filmeflix.log -Encoding UTF8 -Wait -Tail 20
+```
+
+Após a importação inicial, o servidor verifica periodicamente as seções Lançamentos e Novos Episódios. O banco da importação e os logs são locais e ignorados pelo Git.

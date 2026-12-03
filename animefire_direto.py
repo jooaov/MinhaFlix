@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from contextlib import closing
 import animefire_catalogo as catalogo
+import filmeflix_direto
 
 ROOT=Path(__file__).resolve().parent
 INDEX=ROOT/'black_clover_animefire.json'
@@ -38,6 +39,7 @@ def opcoes(t,ep):
  return result
 
 def episodios_pagina(pagina):
+ if pagina.startswith('https://filmeflix.surf/'):return filmeflix_direto.episodios(pagina)
  aid=catalogo.slug_id(pagina)
  if not aid:return []
  title=catalogo.title(aid)
@@ -48,6 +50,8 @@ def episodios_pagina(pagina):
  return [o for e in eps for o in opcoes(title,e)]
 
 def localizar_id(item_id):
+ found=filmeflix_direto.localizar_id(item_id)
+ if found:return found
  for col in ('dub_id','leg_id'):
   match=catalogo.find(col,item_id)
   if match:
@@ -56,6 +60,8 @@ def localizar_id(item_id):
  return next((x for x in episodios_pagina(PAGE) if x['id']==item_id),None)
 
 def localizar_hash(h):
+ found=filmeflix_direto.localizar_hash(h)
+ if found:return found
  for col in ('dub_hash','leg_hash'):
   match=catalogo.find(col,h)
   if match:
@@ -69,6 +75,7 @@ def listar():
   black=fallback_black()
   if black:titles.append(black)
  items=[titulo_item(t) for t in titles]
+ items.extend(filmeflix_direto.titulos())
  for h in estado():
   item=localizar_hash(h)
   if item:items.append(item)
@@ -95,6 +102,7 @@ def obter(url):
    time.sleep(1+attempt*2)
 
 def destino(item,base):
+ if item.get('filmeflix_url'):return filmeflix_direto.destino(item,base)
  title=re.sub(r'[<>:"/\\|?*\x00-\x1f]','_',item['nome']).strip(' .')[:90] or 'Anime'
  if item.get('anime_id')!='lz78h__iYFA':title+=' ['+item['anime_id']+']'
  folder=Path(base)/'AnimeFire'/title
@@ -178,7 +186,8 @@ def iniciar(item,base):
   old=estado().get(h,{})
   stop=threading.Event();RUNNING[h]=stop
   salvar(h,'downloading',old.get('progress',0))
-  threading.Thread(target=tarefa,args=(item,base,stop),daemon=True).start()
+  if item.get('filmeflix_url'):threading.Thread(target=filmeflix_direto.tarefa,args=(item,base,stop,__import__(__name__)),daemon=True).start()
+  else:threading.Thread(target=tarefa,args=(item,base,stop),daemon=True).start()
 
 def controlar(item,base,acao):
  h=item['hash']
