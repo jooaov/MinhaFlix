@@ -224,7 +224,7 @@ def biblioteca(items,base,player):
   if not path.is_relative_to(root) or not path.is_file():continue
   vid=hashlib.sha256(('animefire\n'+x['hash']).encode()).hexdigest()
   with player.LOCK:player.VIDEOS[vid]={'path':path,'base':root,'hash':x['hash'],'original':str(path),'direto':True,'titulo':x['nome'],'pagina':x['pagina'],'fonte':x['fonte'],'imagem':x['imagem'],'episodio':x['episodio'],'arquivo':path.name}
-  result.append({'id':vid,'titulo':x['nome'],'pagina':x['pagina'],'fonte':x['fonte'],'imagem':x['imagem'],'episodio':x['episodio'],'arquivo':path.name,'hash':x['hash'],'historico':hist.get(vid),'direto':True,'streaming':False})
+  result.append({'id':vid,'titulo':x['nome'],'pagina':x['pagina'],'fonte':x['fonte'],'provedor':x.get('provedor',''),'imagem':x['imagem'],'episodio':x['episodio'],'arquivo':path.name,'hash':x['hash'],'historico':hist.get(vid),'direto':True,'streaming':False})
  with closing(player.db()) as c:
   for v in result:
    if v['historico']:c.execute('INSERT OR IGNORE INTO historico_contexto VALUES (?,?,?,?,?,?,?,?)',(v['id'],v['titulo'],v['pagina'],v['fonte'],v['imagem'],v['episodio'],v['arquivo'],v['hash']))

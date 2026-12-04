@@ -2,11 +2,12 @@
 import json,os,re,shutil,subprocess,threading,time
 from pathlib import Path
 import torrent_stream
+import reserva_streaming
 LOCK=threading.RLock(); JOBS={}; CTX={}
 RESERVA_SEGUNDOS=90
 
 def reserva_suficiente(segundos,position=0,completo=False):
- return segundos >= max(0,float(position or 0))+RESERVA_SEGUNDOS or (completo and segundos>0)
+ return segundos >= max(0,float(position or 0))+reserva_streaming.ler() or (completo and segundos>0)
 
 def configurar(**kwargs):CTX.update(kwargs)
 def base():return (Path(CTX['videos']())/'CatalogoCacheTemporario'/'hls').resolve()

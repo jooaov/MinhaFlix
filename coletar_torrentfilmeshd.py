@@ -100,7 +100,9 @@ class Recentes(HTMLParser):
   a=dict(attrs);classes=a.get('class','').split()
   if tag=='a' and ('film-card-link' in classes or 'button-primary' in classes):
    u=urljoin(BASE,a.get('href',''))
-   if urlparse(u).netloc==urlparse(BASE).netloc:self.urls.append(u)
+   parsed=urlparse(u)
+   if parsed.scheme in ('http','https') and parsed.hostname in ('www.torrentfilmeshd1.org','www.torrentfilmeshd3.net'):
+    self.urls.append(urljoin(BASE,parsed.path))
 
 
 def novidades():

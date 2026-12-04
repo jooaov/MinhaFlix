@@ -28,3 +28,4 @@ minhaflix_streaming_metricas.jsonl
 /relatorio_importacoes/
 /.minhaflix-modo-continuar-backup/
 /backup_qbittorrent_*.zip
+/reserva_streaming.json

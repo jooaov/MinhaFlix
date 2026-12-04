@@ -10,7 +10,7 @@ class Conexao(sqlite3.Connection):
   finally:self.close()
 
 def db():
- c=sqlite3.connect(DB,timeout=30,factory=Conexao);c.executescript('CREATE TABLE IF NOT EXISTS titulos(pagina TEXT PRIMARY KEY,nome TEXT NOT NULL,imagem TEXT NOT NULL,tipo TEXT NOT NULL); CREATE TABLE IF NOT EXISTS episodios(url TEXT PRIMARY KEY,pagina TEXT NOT NULL,temporada INTEGER NOT NULL,numero INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS fila(url TEXT PRIMARY KEY,tipo TEXT NOT NULL,concluida INTEGER NOT NULL DEFAULT 0,tentativas INTEGER NOT NULL DEFAULT 0,proxima REAL NOT NULL DEFAULT 0,erro TEXT NOT NULL DEFAULT ""); CREATE TABLE IF NOT EXISTS config(chave TEXT PRIMARY KEY,valor TEXT NOT NULL);');return c
+ c=sqlite3.connect(DB,timeout=30,factory=Conexao);c.executescript('CREATE TABLE IF NOT EXISTS titulos(pagina TEXT PRIMARY KEY,nome TEXT NOT NULL,imagem TEXT NOT NULL,tipo TEXT NOT NULL); CREATE TABLE IF NOT EXISTS episodios(url TEXT PRIMARY KEY,pagina TEXT NOT NULL,temporada INTEGER NOT NULL,numero INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS fila(url TEXT PRIMARY KEY,tipo TEXT NOT NULL,concluida INTEGER NOT NULL DEFAULT 0,tentativas INTEGER NOT NULL DEFAULT 0,proxima REAL NOT NULL DEFAULT 0,erro TEXT NOT NULL DEFAULT ""); CREATE TABLE IF NOT EXISTS config(chave TEXT PRIMARY KEY,valor TEXT NOT NULL); CREATE TABLE IF NOT EXISTS players(url TEXT NOT NULL,numero TEXT NOT NULL,provedor TEXT NOT NULL,nome TEXT NOT NULL,PRIMARY KEY(url,numero)); CREATE TABLE IF NOT EXISTS players_verificados(url TEXT PRIMARY KEY,estado TEXT NOT NULL,atualizado REAL NOT NULL,erro TEXT NOT NULL DEFAULT "");');return c
 
 def fetch(url):
  global ULTIMA

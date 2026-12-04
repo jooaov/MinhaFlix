@@ -1,4 +1,4 @@
-import ctypes, os, re, socket, subprocess, sys, threading, time, webbrowser
+import ctypes, json, os, re, socket, subprocess, sys, threading, time, webbrowser
 from pathlib import Path
 import pystray
 from PIL import Image, ImageDraw
@@ -21,10 +21,12 @@ if not CHAVE.exists():
     CHAVE.write_text(secrets.token_urlsafe(24),encoding='utf8')
 token=CHAVE.read_text(encoding='utf8').strip()
 parar=threading.Event()
+reiniciar_solicitado=threading.Event()
 processo=None
 
 class ProcessoExistente:
     def __init__(self,pid):
+        self.pid=pid
         self.kernel=ctypes.WinDLL('kernel32',use_last_error=True)
         self.kernel.OpenProcess.argtypes=[ctypes.c_ulong,ctypes.c_int,ctypes.c_ulong]
         self.kernel.OpenProcess.restype=ctypes.c_void_p
@@ -72,6 +74,9 @@ def executar():
             if parar.is_set() and processo.poll() is None:
                 processo.terminate(); processo.wait(timeout=10)
         if existente:existente.close()
+        if reiniciar_solicitado.is_set():
+            reiniciar_solicitado.clear()
+            continue
         if parar.wait(15): break
 
 def mostrar(icon,item):
@@ -83,15 +88,42 @@ def abrir(icon,item):
     if link: webbrowser.open(link)
     else: mostrar(icon,item)
 
+def parar_trabalhos():
+    scripts=('atualizar_imdb.py','reimportar_pendentes.py','coletar_torrents.py','coletar_baixetorrent.py','coletar_animestorrents.py','coletar_torrentfilmeshd.py','coletar_filmeflix.py','indexar_filmeflix_players.py','indexar_animefire.py','atualizar_streaming.py')
+    comando="[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine | ConvertTo-Json -Compress"
+    try:
+        res=subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',comando],capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=20,creationflags=CRIAR_SEM_JANELA,check=True)
+        dados=json.loads(res.stdout);dados=dados if isinstance(dados,list) else [dados]
+        alvos={int(p['ProcessId']) for p in dados if re.fullmatch(r'pythonw?\.exe',p.get('Name') or '',re.I) and any(str(PASTA / nome).casefold() in (p.get('CommandLine') or '').casefold() for nome in scripts)}
+        if processo is not None and getattr(processo,'pid',None):alvos.add(processo.pid)
+        descendentes=set();mudou=True
+        while mudou:
+            novos={int(p['ProcessId']) for p in dados if int(p.get('ParentProcessId') or 0) in alvos|descendentes and int(p['ProcessId']) not in alvos|descendentes}
+            mudou=bool(novos);descendentes.update(novos)
+        for pid in descendentes|alvos:
+            if pid==os.getpid() or (processo is not None and pid==getattr(processo,'pid',None)):continue
+            try:
+                filho=ProcessoExistente(pid);filho.terminate();filho.wait(timeout=10);filho.close()
+            except OSError:pass
+    except (OSError,ValueError,subprocess.SubprocessError) as exc:
+        with ERROS.open('a',encoding='utf8') as f:f.write('Falha ao encerrar tarefas em segundo plano: '+str(exc)+'\n')
+
 def sair(icon,item):
     parar.set()
+    parar_trabalhos()
     if processo and processo.poll() is None:
         processo.terminate()
     icon.stop()
 
+def reiniciar(icon,item):
+    reiniciar_solicitado.set()
+    parar_trabalhos()
+    if processo and processo.poll() is None:
+        processo.terminate()
+
 imagem=Image.new('RGBA',(64,64),(25,27,35,255)); d=ImageDraw.Draw(imagem)
 d.rounded_rectangle((3,3,61,61),radius=13,fill=(205,37,65,255));d.polygon([(25,16),(25,48),(47,32)],fill='white')
-menu=pystray.Menu(pystray.MenuItem('Abrir catálogo',abrir,default=True),pystray.MenuItem('Mostrar endereço',mostrar),pystray.MenuItem('Encerrar servidor',sair))
+menu=pystray.Menu(pystray.MenuItem('Abrir catálogo',abrir,default=True),pystray.MenuItem('Mostrar endereço',mostrar),pystray.MenuItem('Reiniciar servidor',reiniciar),pystray.MenuItem('Encerrar servidor',sair))
 threading.Thread(target=executar,daemon=True).start()
 pystray.Icon('CatalogoTorrents',imagem,'Catálogo de torrents',menu).run()
 parar.set()

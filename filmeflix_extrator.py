@@ -31,11 +31,18 @@ def opcoes(pagina):
  if u.scheme!='https' or u.hostname!='filmeflix.surf' or not re.fullmatch(r'/(?:filmes|episodios)/[^/]+/?',u.path) or u.query:raise ValueError('Página FilmeFlix inválida.')
  parser=Players();parser.feed(obter(pagina).decode('utf8','replace'));return parser.options
 
-def fonte(pagina,opcao):
- if opcao not in opcoes(pagina):raise ValueError('Opção de player inválida.')
+def embed_player(pagina,opcao,verificar=True):
+ if verificar and opcao not in opcoes(pagina):raise ValueError('Opção de player inválida.')
  payload=urllib.parse.urlencode({'action':'doo_player_ajax','post':opcao['post'],'nume':opcao['numero'],'type':opcao['tipo']}).encode()
  info=json.loads(obter(urllib.parse.urljoin(BASE,'wp-admin/admin-ajax.php'),pagina,payload))
  embed=info.get('embed_url','');u=urllib.parse.urlsplit(embed)
+ if u.scheme!='https' or u.hostname not in ('player.abyssplayer.com','vidmoly.org','www.vidmoly.org'):raise ValueError('Este provedor de vídeo ainda não é suportado.')
+ return embed
+
+def fonte(pagina,opcao):
+ embed=embed_player(pagina,opcao);u=urllib.parse.urlsplit(embed)
+ if u.scheme=='https' and u.hostname=='player.abyssplayer.com':
+  return {'embed':embed,'provedor':'AbyssPlayer'}
  if u.scheme!='https' or u.hostname not in ('vidmoly.org','www.vidmoly.org'):raise ValueError('Este provedor de vídeo ainda não é suportado.')
  body=obter(embed,pagina).decode('utf8','replace')
  m=re.search(r"file\s*:\s*['\"](https://[^'\"]+\.m3u8[^'\"]*)",body,re.I)

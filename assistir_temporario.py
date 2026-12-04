@@ -5,6 +5,7 @@ from pathlib import Path
 import animefire_direto as anime
 import player
 import organizacao_torrent
+import reserva_streaming
 import torrent_hls
 import minhaflix_torrserver as ts_stream
 ROOT=Path(__file__).resolve().parent
@@ -58,11 +59,11 @@ def iniciar(item, experimental=False, episodio_alvo=None):
   sid=secrets.token_hex(16);folder=pasta(sid);folder.mkdir(parents=True,exist_ok=False)
   s={'id':sid,'item':item,'original':original,'direto':bool(item.get('direto')),'proprio':False,'criado':time.time(),'experimental':bool(experimental),'episodio_alvo':episodio_alvo}
   gravar(s)
-  ts_stream.event(s, 'start', experimental=bool(experimental), direct_source=s['direto'])
+  ts_stream.event(s, 'start', experimental=bool(experimental), direct_source=s['direto'], titulo=item.get('nome',''), episodio=item.get('episodio',''), fonte=item.get('fonte',''), provedor=item.get('provedor',''))
   try:
    if s['direto']:
     existing=anime.estado().get(original)
-    if existing:
+    if existing and existing.get('state') in ('downloading','complete'):
      s['existente']=True
     else:
      s['proprio']=True;s['temp_hash']=hashlib.sha1(('sessao:'+sid).encode()).hexdigest()
@@ -105,7 +106,7 @@ def remap_direct(v,item):
  with player.LOCK:
   info=player.VIDEOS.get(old)
   if info:player.VIDEOS[vid]=dict(info,titulo=item['nome'],pagina=item['pagina'],fonte=item['fonte'],imagem=item['imagem'],episodio=item['episodio'],arquivo=v['arquivo'],history_hash=item['hash'])
- v.update({'id':vid,'historico':hist(vid),'temporario':True});return v
+ v.update({'id':vid,'historico':hist(vid),'temporario':True,'provedor':item.get('provedor','')});return v
 
 def estimativa_direta(sid, progresso, estado):
  # Sem tamanho total no AnimeFire: estima a partir da evolução observada.
@@ -151,18 +152,18 @@ def status(sid):
    except ValueError:return result
    if not s.get('encerrando'):
     modo='streaming' if s.get('experimental') else 'assistir'
-    ids={v['id'] for v in result.get('videos',[]) if isinstance(v.get('id'),str)}
+    ids={v['id'] for v in result.get('videos',[])+result.get('videos_disponiveis',[]) if isinstance(v.get('id'),str)}
     if ids:
      anterior=MODOS_SESSAO.get(sid)
      if anterior:ids.update(anterior[1])
      MODOS_SESSAO[sid]=(modo,ids)
  return result
 
-def proximo(sid):
+def proximo(sid,direcao=1):
  with LOCK:
   s=carregar(sid)
   if s.get('encerrando') or s.get('engine')!='torrserver':raise ValueError('Próximo episódio indisponível nesta sessão.')
-  ts_stream.proximo(s,gravar)
+  ts_stream.proximo(s,gravar,direcao)
   return {'ok':True}
 
 def _status_sem_modo(sid):
@@ -187,7 +188,7 @@ def _status_sem_modo(sid):
    preview_item=dict(item if s.get('existente') else temp,history_hash=item['hash'])
    op=anime.previews([preview_item],player)
   eta=estimativa_direta(sid,progresso,state.get('state')) if not op else None
-  mensagem='Preparando uma reserva de 90 segundos para o streaming.' if s.get('experimental') and not op else ''
+  mensagem=f'Preparando uma reserva de {reserva_streaming.ler()} segundos para o streaming.' if s.get('experimental') and not op else ''
   return {'estado':'pronto' if op else 'preparando','progresso':progresso,'mensagem':mensagem,'tempo_restante_segundos':eta,'videos':[remap_direct(v,item) for v in op]}
  t=com_hash(s['original'])
  if not t:return {'estado':'preparando','progresso':0,'videos':[]}
@@ -204,6 +205,11 @@ def _status_sem_modo(sid):
   if extrac['estado']=='em_andamento':return {'estado':'preparando','progresso':1,'mensagem':'Download concluído. Extraindo arquivos compactados...','videos':[]}
   if extrac['estado']=='erro':return {'estado':'erro','mensagem':'Falha ao extrair: '+extrac['mensagem']}
   op=player.biblioteca([item],[t],lambda h:files)
+  todos_videos=op[:]
+  if s.get('episodio_alvo'):
+   alvo=tuple(s['episodio_alvo'])
+   op=[v for v in op if organizacao_torrent.episodio_arquivo(v.get('arquivo',''),item)==alvo]
+   if not op:return {'estado':'erro','mensagem':'Episódio solicitado não identificado nos arquivos baixados.'}
   if not op:return {'estado':'erro','mensagem':'Não há vídeo compatível neste torrent.'}
   mensagem='Vídeo pronto.'
  else:
@@ -212,7 +218,7 @@ def _status_sem_modo(sid):
    op=CTX['streams'](t,item,True)
    if not op and torrent_hls.erro(s['original']):
     mensagem='Este formato não iniciou o streaming; aguardando o download completo.'
-   else:mensagem='Streaming experimental: preparando uma reserva de 90 segundos.'
+   else:mensagem=f'Streaming experimental: preparando uma reserva de {reserva_streaming.ler()} segundos.'
   if 'meta' in estado_torrent:
    mensagem='Buscando informações do torrent; '+str(fontes)+' fonte(s) conectada(s).'
   elif not fontes and not t.get('num_leechs',0):
@@ -221,13 +227,17 @@ def _status_sem_modo(sid):
    mensagem='Aguardando o envio das fontes conectadas.'
   else:
    velocidade=(t.get('dlspeed',0) or 0)/1048576
-   mensagem='Baixando: %.1f MB/s · %d fonte(s) conectada(s). %s'%(velocidade,fontes,'Preparando reserva de 90 segundos.' if s.get('experimental') else 'A reprodução começa após 100%.')
+   mensagem='Baixando: %.1f MB/s · %d fonte(s) conectada(s). %s'%(velocidade,fontes,f'Preparando reserva de {reserva_streaming.ler()} segundos.' if s.get('experimental') else 'A reprodução começa após 100%.')
 
  eta=t.get('eta')
  if op or progresso>=1 or not t.get('dlspeed') or not isinstance(eta,(int,float)) or not 0<eta<8640000:eta=None
  for v in op:v['temporario']=True
  if op and s.get('experimental'):ts_stream.ready_once(s,mode='hls' if op[0].get('hls') else 'file')
- return {'estado':'pronto' if op else 'preparando','progresso':progresso,'mensagem':mensagem,'tempo_restante_segundos':eta,'videos':op,'engine':'qbittorrent'}
+ result={'estado':'pronto' if op else 'preparando','progresso':progresso,'mensagem':mensagem,'tempo_restante_segundos':eta,'videos':op,'engine':'qbittorrent'}
+ if progresso>=1:
+  for v in todos_videos:v['temporario']=True
+  result['videos_disponiveis']=todos_videos
+ return result
 
 def liberar(sid,vid=None,posicao=None,duracao=None):
  with LOCK:

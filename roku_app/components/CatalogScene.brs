@@ -12,6 +12,9 @@ sub init()
     m.nextButton = m.top.findNode("nextEpisode")
     m.nextButton.observeField("buttonSelected", "nextEpisodeSelected")
     m.nextVideo = invalid : m.nextTask = invalid : m.nextShown = false
+    m.fastForwardClock = CreateObject("roTimespan") : m.fastForwardArmed = false
+    m.tempProximo = invalid : m.tempAnterior = invalid : m.tempListaVideos = []
+    m.anteriorVideo = invalid : m.rewindClock = CreateObject("roTimespan") : m.rewindArmed = false
     m.captionShift = 0
     m.synopsis = m.top.findNode("synopsis")
     m.storage = m.top.findNode("storage")
@@ -38,7 +41,7 @@ sub init()
     m.video.observeField("state", "videoState")
     m.video.observeField("position", "videoPosition")
     m.video.notificationInterval = 5
-    m.actor = "" : m.page = 0 : m.query = "" : m.sort = "nome" : m.genre = "" : m.streaming = "" : m.mode = "menu" : m.lastPosition = 0
+    m.actor = "" : m.page = 0 : m.query = "" : m.sort = "nome" : m.genre = "" : m.tipo = "" : m.streaming = "" : m.mode = "menu" : m.lastPosition = 0
     m.continuar = [] : m.continuarCount = 0 : m.favoritosAtivo = false
     loadCatalog()
 end sub
@@ -104,7 +107,7 @@ sub loadMore()
     if m.pageTask <> invalid or not m.hasMore then return
     m.pageTask = CreateObject("roSGNode", "RequestTask")
     m.pageTask.base = m.base : m.pageTask.token = m.token
-    m.pageTask.path = "/api/roku/catalogo?favoritos=" + favoritoParam() + "&pagina=" + (m.page+1).toStr() + "&ordem=" + m.sort + "&genero=" + m.genre + "&ator=" + m.actor + "&streaming=" + m.streaming + "&busca=" + m.query
+    m.pageTask.path = "/api/roku/catalogo?favoritos=" + favoritoParam() + "&pagina=" + (m.page+1).toStr() + "&ordem=" + m.sort + "&genero=" + m.genre + "&tipo=" + m.tipo + "&ator=" + m.actor + "&streaming=" + m.streaming + "&busca=" + m.query
     m.pageTaskGeneration = m.catalogGeneration
     m.pageTask.observeField("result", "moreResponse")
     m.message.text = "Pantufando 🐾"
@@ -154,7 +157,7 @@ sub gridSelected()
 end sub
 sub showMenu()
     m.mode = "menu"
-    showList("DRAQUINAFLIX", [{label:"Catálogo", action:"catalog"}, {label:"Favoritos", action:"favorites"}, {label:"Continuar assistindo", action:"continueList"}, {label:"Buscar título", action:"search"}, {label:"Ordenar catálogo", action:"sort"}, {label:"Filtrar por gênero", action:"genre"}, {label:"Streaming", action:"streamingFilter"}, {label:"Downloads", action:"downloads"}, {label:"Vídeos baixados", action:"library"}, {label:"Atualizar repositório", action:"refresh"}, {label:"Sobre / créditos TMDB", action:"credits"}])
+    showList("DRAQUINAFLIX", [{label:"Catálogo", action:"catalog"}, {label:"Favoritos", action:"favorites"}, {label:"Continuar assistindo", action:"continueList"}, {label:"Buscar título", action:"search"}, {label:"Ordenar catálogo", action:"sort"}, {label:"Filtrar por tipo", action:"tipo"}, {label:"Filtrar por gênero", action:"genre"}, {label:"Streaming", action:"streamingFilter"}, {label:"Downloads", action:"downloads"}, {label:"Vídeos baixados", action:"library"}, {label:"Atualizar repositório", action:"refresh"}, {label:"Sobre / créditos TMDB", action:"credits"}])
 end sub
 sub refreshDownloads()
     if m.mode = "downloads" and not m.video.visible and m.task = invalid
@@ -184,7 +187,7 @@ sub loadCatalog()
     m.catalogGeneration = m.catalogGeneration + 1
     m.firstPage = m.page
     m.mode = "catalog"
-    request("/api/roku/catalogo?favoritos=" + favoritoParam() + "&pagina=" + m.page.toStr() + "&ordem=" + m.sort + "&genero=" + m.genre + "&ator=" + m.actor + "&streaming=" + m.streaming + "&busca=" + m.query, "", "catalog")
+    request("/api/roku/catalogo?favoritos=" + favoritoParam() + "&pagina=" + m.page.toStr() + "&ordem=" + m.sort + "&genero=" + m.genre + "&tipo=" + m.tipo + "&ator=" + m.actor + "&streaming=" + m.streaming + "&busca=" + m.query, "", "catalog")
 end sub
 sub refreshStreamingFilter()
     if m.mode = "catalog" and m.streaming <> "" and m.grid.visible and m.task = invalid then m.page = 0 : loadCatalog()
@@ -201,6 +204,7 @@ sub chooseItem(i as integer)
         if r.action = "favorites" then m.favoritosAtivo = true : m.query = "" : m.genre = "" : m.actor = "" : m.page = 0 : loadCatalog() : return
         if r.action = "search" then searchDialog()
         if r.action = "sort" then showSort()
+        if r.action = "tipo" then showTipo()
         if r.action = "genre" then request("/api/roku/generos", "", "genres")
         if r.action = "streamingFilter" then request("/api/roku/streamings", "", "streamings")
         if r.action = "downloads" then request("/api/roku/downloads", "", "downloads")
@@ -213,9 +217,11 @@ sub chooseItem(i as integer)
             request("/api/roku/ficha?url=" + m.item.pagina, "", "ficha")
         end if
     else if m.mode = "sorting"
-        m.sort = r.action : m.page = 0 : m.query = "" : loadCatalog()
+        m.sort = r.action : m.page = 0 : loadCatalog()
     else if m.mode = "genres"
-        m.genre = r.action : m.page = 0 : m.query = "" : loadCatalog()
+        m.genre = r.action : m.page = 0 : loadCatalog()
+    else if m.mode = "tipos"
+        m.tipo = r.action : m.page = 0 : loadCatalog()
     else if m.mode = "streamings"
         m.streaming = r.action : m.page = 0 : loadCatalog()
     else if m.mode = "catalog"
@@ -231,7 +237,7 @@ sub chooseItem(i as integer)
         if r.action = "versions" then showTitleVersions() : return
         if r.action = "watchTemp" then m.tempOrigin = "details" : m.streamingExperimental = false : showTempVersions() : return
         if r.action = "streamTemp" then m.tempOrigin = "details" : m.streamingExperimental = true : showTempVersions() : return
-        if r.action = "resumeTemp" then m.tempOrigin = "details" : m.streamingExperimental = false : request("/api/assistir/iniciar", FormatJson({id:m.recentSource.id}), "tempStarted") : return
+        if r.action = "resumeTemp" then retomarComModo(m.recentSource,m.recentHistory,"details") : return
         if r.action = "subtitles" then buscarLegendasRoku(false) : return
         if r.action = "seasons" then showSeasonList() : return
         if r.action = "review" then request("/api/revisar-titulo", FormatJson({pagina:m.item.pagina}), "review") : return
@@ -241,10 +247,14 @@ sub chooseItem(i as integer)
         if r.data <> invalid then request("/api/legendas/baixar", FormatJson({pagina:m.subtitleContext.pagina,nome:m.subtitleContext.nome,temporada:m.subtitleContext.temporada,episodio:m.subtitleContext.episodio,id:r.data.id}), "subtitleDownloaded")
     else if m.mode = "tempVersions"
         if r.data <> invalid
+            m.preparandoFonte = r.data
+            m.fallbackTentado = false
             payload={id:r.data.id,experimental:m.streamingExperimental}
-            if m.streamingExperimental and m.tempOrigin = "episode" and r.data.pacote_episodios = true then payload.episodio_alvo=[m.episode.temporada,m.episode.numero]
+            if m.tempOrigin = "episode" and r.data.pacote_episodios = true then payload.episodio_alvo=[m.episode.temporada,m.episode.numero]
             request("/api/assistir/iniciar", FormatJson(payload), "tempStarted")
         end if
+    else if m.mode = "resumeMode"
+        if r.action = "streaming" or r.action = "assistir" then iniciarRetomada(m.resumeSource,m.resumeHistory,m.resumeOrigin,r.action = "streaming")
     else if m.mode = "tempVideos"
         if r.data <> invalid then m.currentVideo = r.data : showTempPlaybackActions()
     else if m.mode = "tempVideoActions"
@@ -296,7 +306,7 @@ sub chooseItem(i as integer)
         if r.action = "epVersions" then m.seasonVersions = m.episode.versoes : m.versionsOrigin = "episode" : showSeasonVersions() : return
         if r.action = "epTemp" then m.tempOrigin = "episode" : m.streamingExperimental = false : showEpisodeTempVersions() : return
         if r.action = "epExperimental" then m.tempOrigin = "episode" : m.streamingExperimental = true : showEpisodeTempVersions() : return
-        if r.action = "epResumeTemp" then m.tempOrigin = "episode" : m.streamingExperimental = false : request("/api/assistir/iniciar", FormatJson({id:r.data.id}), "tempStarted") : return
+        if r.action = "epResumeTemp" then retomarComModo(r.data,m.episodeResumeHistory,"episode") : return
         if r.action = "epPlay" and r.data <> invalid then m.currentVideo = r.data : showTitlePlaybackActions() : return
         if r.action = "epWatch" and r.data <> invalid then m.streamingExperimental = false : request("/api/assistir/iniciar", FormatJson({id:r.data.id}), "tempStarted") : return
         if r.action = "epStream" and r.data <> invalid then m.streamingExperimental = true : request("/api/assistir/iniciar", FormatJson({id:r.data.id,experimental:true}), "tempStarted") : return
@@ -410,7 +420,13 @@ sub response()
         showDetails()
     else if kind = "tempStarted"
         m.tempSession = d.sessao : m.currentVideo = invalid : m.mode = "tempPreparing"
-        showList("PREPARANDO PARA ASSISTIR",[{label:"Cancelar",action:"cancel"}])
+        titulo = "PREPARANDO PARA ASSISTIR"
+        if m.preparandoFonte <> invalid
+            titulo = m.preparandoFonte.nome
+            if m.preparandoFonte.episodio <> invalid and m.preparandoFonte.episodio <> "" then titulo = titulo + " · " + m.preparandoFonte.episodio
+            if m.preparandoFonte.provedor <> invalid and m.preparandoFonte.provedor <> "" then titulo = titulo + " · " + m.preparandoFonte.provedor
+        end if
+        showList(titulo,[{label:"Cancelar",action:"cancel"}])
         if m.streamingExperimental then m.message.text = "Preparando streaming experimental." else m.message.text = "Baixando temporariamente; a reprodução começa após 100%."
         m.tempTimer.control = "start" : pollTemp()
     else if kind = "tempNextStarted"
@@ -508,7 +524,7 @@ sub showDetails()
     end if
     oldFocus = 0
     if m.mode = "details" then oldFocus = m.list.itemFocused
-    m.mode = "details" : m.recentVideo = invalid : m.recentSource = invalid : latest = invalid
+    m.mode = "details" : m.recentVideo = invalid : m.recentSource = invalid : m.recentHistory = invalid : latest = invalid
     if m.ficha.historico <> invalid
         if m.ficha.historico.count() > 0 then latest = m.ficha.historico[0]
     end if
@@ -521,10 +537,14 @@ sub showDetails()
             end if
         end for
     end if
-    if latest <> invalid and m.recentVideo = invalid
+    m.recentHistory = latest
+    if latest <> invalid
         for each v in m.ficha.versoes
             if v.hash = latest.hash and v.hash <> "" then m.recentSource = v : exit for
         end for
+    end if
+    if latest <> invalid and latest.historico <> invalid and m.recentSource <> invalid
+        if latest.historico.modo_reproducao = "streaming" or latest.historico.modo_reproducao = "assistir" then m.recentVideo = invalid
     end if
     rows = []
     if m.recentVideo <> invalid
@@ -534,7 +554,7 @@ sub showDetails()
         rows.push({label:"Começar do zero",action:"restart"})
         rows.push({label:"Vídeos e episódios baixados",action:"videos"})
     end if
-    if m.recentSource <> invalid then rows.push({label:"▶ Continuar: " + latest.episodio + " " + latest.arquivo,action:"resumeTemp"})
+    if m.recentSource <> invalid and m.recentVideo = invalid then rows.push({label:"▶ Continuar: " + latest.episodio + " " + latest.arquivo,action:"resumeTemp"})
     if m.recentVideo = invalid and m.ficha.videos <> invalid
         if m.ficha.videos.count() > 0 then rows.push({label:"Vídeos e episódios baixados",action:"videos"})
     end if
@@ -596,7 +616,11 @@ function formatoFonte(v as object) as string
     return "não informado"
 end function
 function nomeFonte(v as object) as string
-    if v.direto = true then return "Download direto: " + v.fonte
+    if v.direto = true
+        nome = "Download direto: " + v.fonte
+        if v.provedor <> invalid and v.provedor <> "" then nome = nome + " (" + v.provedor + ")"
+        return nome
+    end if
     return "Torrent: " + v.fonte
 end function
 sub showTempVersions()
@@ -611,6 +635,39 @@ sub showTempVersions()
     if rows.count() = 0 then rows.push({label:"Nenhuma fonte disponível"})
     m.mode = "tempVersions" : showList("ASSISTIR | ESCOLHA A FONTE OU EPISÓDIO",rows)
     iniciarSeeds()
+end sub
+sub retomarComModo(fonte as object, historia as dynamic, origem as string)
+    if historia = invalid or historia.historico = invalid then return
+    modo = historia.historico.modo_reproducao
+    if modo = "streaming" or modo = "assistir"
+        iniciarRetomada(fonte,historia,origem,modo = "streaming")
+    else
+        m.resumeSource = fonte : m.resumeHistory = historia : m.resumeOrigin = origem
+        m.mode = "resumeMode"
+        showList("ESCOLHA COMO CONTINUAR",[{label:"Streaming do vídeo (experimental)",action:"streaming"},{label:"Assistir (baixar primeiro)",action:"assistir"}])
+    end if
+end sub
+sub iniciarRetomada(fonte as object, historia as object, origem as string, experimental as boolean)
+    m.tempOrigin = origem : m.streamingExperimental = experimental
+    m.preparandoFonte = fonte
+    payload = {id:fonte.id,experimental:experimental}
+    if fonte.pacote_episodios = true
+        if origem = "episode" and m.episode <> invalid
+            payload.episodio_alvo = [m.episode.temporada,m.episode.numero]
+        else
+            texto = ""
+            if historia.episodio <> invalid then texto = historia.episodio
+            if historia.arquivo <> invalid then texto = texto + " " + historia.arquivo
+            padrao = CreateObject("roRegex", "(?:s|t)([0-9]{1,2})[ ._-]*e([0-9]{1,3})", "i")
+            partes = padrao.Match(texto)
+            if partes.count() < 3
+                m.message.text = "Não foi possível identificar o episódio salvo. Abra a temporada e selecione o episódio."
+                return
+            end if
+            payload.episodio_alvo = [Val(partes[1]),Val(partes[2])]
+        end if
+    end if
+    request("/api/assistir/iniciar",FormatJson(payload),"tempStarted")
 end sub
 sub showEpisodeTempVersions()
     showTempVersions()
@@ -637,12 +694,14 @@ sub tempStatusDone()
     d = ParseJson(raw)
     if d = invalid then return
     if d.estado = "erro"
+        if tentarOutraFonte() then return
         msg = d.mensagem : stopTemp() : showDetails() : m.message.text = msg : return
     end if
     if d.estado = "pronto" and m.mode = "tempPreparing" and d.videos <> invalid and d.videos.count() > 0
+        m.tempProximo = d.proximo_episodio : m.tempAnterior = d.episodio_anterior : m.tempListaVideos = d.videos
+        if d.videos_disponiveis <> invalid then m.tempListaVideos = d.videos_disponiveis
         if d.videos.count() = 1
             m.currentVideo = d.videos[0] : m.startFromZero = false : m.mode = "tempPlaying" : playVideo()
-            if d.proximo_episodio <> invalid then m.nextVideo = {tempNext:true} : atualizarBotaoProximo()
         else
             rows = []
             for each v in d.videos : rows.push({label:v.episodio + " " + v.arquivo,data:v}) : end for
@@ -654,6 +713,27 @@ sub tempStatusDone()
         if d.progresso < 1 then m.message.text = m.message.text + " | Tempo restante: " + tempoRestante(d.tempo_restante_segundos)
     end if
 end sub
+function tentarOutraFonte() as boolean
+    if m.fallbackTentado = true or m.preparandoFonte = invalid or m.ficha = invalid then return false
+    atual = m.preparandoFonte
+    if atual.temporada = invalid or atual.numero = invalid or m.ficha.episodios_ficha = invalid then return false
+    for each ep in m.ficha.episodios_ficha
+        if ep.temporada = atual.temporada and ep.numero = atual.numero and ep.versoes <> invalid
+            for each alternativa in ep.versoes
+                if alternativa.fonte = atual.fonte and alternativa.id <> atual.id and alternativa.provedor <> invalid and alternativa.provedor <> ""
+                    m.fallbackTentado = true : m.preparandoFonte = alternativa
+                    payload = {id:alternativa.id,experimental:m.streamingExperimental}
+                    if alternativa.pacote_episodios = true then payload.episodio_alvo=[ep.temporada,ep.numero]
+                    stopTemp() : m.tempOrigin = "details"
+                    m.message.text = "Fonte indisponível; tentando " + alternativa.provedor + "."
+                    request("/api/assistir/iniciar",FormatJson(payload),"tempStarted")
+                    return true
+                end if
+            end for
+        end if
+    end for
+    return false
+end function
 function tempoRestante(segundos as dynamic) as string
     if segundos = invalid then return "calculando"
     if segundos <= 0 then return "calculando"
@@ -828,6 +908,10 @@ sub showSort()
     m.mode = "sorting"
     showList("ORDENAR CATÁLOGO",[{label:"Nome A–Z",action:"nome"},{label:"Nota IMDb mais alta",action:"nota"},{label:"Lançamento mais recente",action:"data"}])
 end sub
+sub showTipo()
+    m.mode = "tipos"
+    showList("FILTRAR POR TIPO",[{label:"Todos",action:""},{label:"Séries",action:"tv"},{label:"Filmes",action:"movie"}])
+end sub
 sub showEpisodes()
     rows = []
     if m.metadata <> invalid and m.metadata.episodios <> invalid
@@ -896,7 +980,7 @@ sub showSeasonVersionActions()
 end sub
 sub showEpisodeDetail()
     if m.episode = invalid then return
-    ep = m.episode : rows = [] : recent = invalid : recentSource = invalid
+    ep = m.episode : rows = [] : recent = invalid : recentSource = invalid : m.episodeResumeHistory = invalid
     if ep.videos <> invalid
         for each v in ep.videos
             if recent = invalid then recent = v
@@ -908,6 +992,7 @@ sub showEpisodeDetail()
     if ep.historico <> invalid and m.ficha.historico <> invalid and ep.versoes <> invalid
         for each h in m.ficha.historico
             if h.historico.atualizado = ep.historico.atualizado
+                m.episodeResumeHistory = h
                 for each v in ep.versoes
                     if v.hash = h.hash and v.hash <> "" then recentSource = v : exit for
                 end for
@@ -920,6 +1005,10 @@ sub showEpisodeDetail()
         if recent.historico <> invalid and ep.historico <> invalid
             if recent.historico.atualizado = ep.historico.atualizado then resumeDownloaded = true
         end if
+    end if
+    if m.episodeResumeHistory <> invalid and recentSource <> invalid
+        modo = m.episodeResumeHistory.historico.modo_reproducao
+        if modo = "streaming" or modo = "assistir" then resumeDownloaded = false
     end if
     if resumeDownloaded then rows.push({label:"▶ Continuar de onde parei",action:"epResume",data:recent})
     if not resumeDownloaded and recentSource <> invalid then rows.push({label:"▶ Continuar de onde parei",action:"epResumeTemp",data:recentSource})
@@ -1032,7 +1121,7 @@ sub playVideo()
 end sub
 sub iniciarVideo()
     v = m.currentVideo
-    m.nextButton.visible = false : m.nextVideo = invalid : m.nextShown = false
+    m.nextButton.visible = false : m.nextVideo = invalid : m.anteriorVideo = invalid : m.nextShown = false
     node = CreateObject("roSGNode", "ContentNode")
     if v.hls = true and v.url <> invalid then node.url = m.base + v.url else node.url = m.base + "/video/" + v.id
     node.title = v.titulo
@@ -1054,13 +1143,20 @@ sub iniciarVideo()
     end if
     if not m.startFromZero and v.historico <> invalid and v.historico.posicao > 0 then node.playStart = v.historico.posicao
     m.startFromZero = false
-    m.video.content = node : m.video.visible = true : m.video.setFocus(true) : m.video.control = "play"
+    node.live = false
+    m.video.content = node : m.video.visible = true : m.top.setFocus(true)
+    m.video.control = "play"
+    m.fastForwardArmed = false : m.rewindArmed = false
     m.lastPosition = 0 : m.firstProgressSaved = false
     procurarProximoEpisodio(v)
 end sub
 
 sub procurarProximoEpisodio(v as object)
     if v.pagina = invalid or v.pagina = "" then return
+    if m.tempSession <> invalid
+        if m.tempProximo <> invalid then m.nextVideo = {tempNext:true,direcao:1}
+        if m.tempAnterior <> invalid then m.anteriorVideo = {tempNext:true,direcao:-1}
+    end if
     if m.nextTask <> invalid then m.nextTask.unobserveField("result")
     if m.tempSession <> invalid
         if m.ficha <> invalid then encontrarProximoEpisodio(m.ficha)
@@ -1109,44 +1205,98 @@ sub encontrarProximoEpisodio(d as object)
         end if
     end if
     if atual = invalid then return
-    seguinte = invalid
-    for each ep in d.episodios_ficha
-        if ep.temporada = atual.temporada and ep.numero = atual.numero + 1 then seguinte = ep : exit for
-    end for
-    if seguinte = invalid
-        for each ep in d.episodios_ficha
-            if ep.temporada = atual.temporada and ep.numero > atual.numero then return
-        end for
-        for each ep in d.episodios_ficha
-            if ep.temporada = atual.temporada + 1 and ep.numero = 1 then seguinte = ep : exit for
-        end for
-    end if
-    if seguinte = invalid then return
-    if seguinte.videos = invalid then return
-    if seguinte.videos.count() = 0 then return
-    m.nextVideo = seguinte.videos[0]
+    if m.nextVideo = invalid then m.nextVideo = acharEpisodio(d,atual,1)
+    if m.anteriorVideo = invalid then m.anteriorVideo = acharEpisodio(d,atual,-1)
     atualizarBotaoProximo()
 end sub
 
-sub atualizarBotaoProximo()
-    if not m.video.visible or m.nextVideo = invalid or m.video.duration <= 0 then return
-    if m.video.position > 0 and m.video.duration - m.video.position <= 600
-        m.nextButton.visible = true
-        if not m.nextShown
-            m.nextShown = true
-            m.nextButton.setFocus(true)
-        end if
-    else
-        m.nextButton.visible = false
-        if m.nextButton.hasFocus() then m.video.setFocus(true)
+function acharEpisodio(d as object, atual as object, direcao as integer) as dynamic
+    alvo = invalid
+    for each ep in d.episodios_ficha
+        if ep.temporada = atual.temporada and ep.numero = atual.numero + direcao then alvo = ep : exit for
+    end for
+    if alvo = invalid and direcao = 1
+        for each ep in d.episodios_ficha
+            if ep.temporada = atual.temporada and ep.numero > atual.numero then return invalid
+        end for
+        for each ep in d.episodios_ficha
+            if ep.temporada = atual.temporada + 1 and ep.numero = 1 then alvo = ep : exit for
+        end for
+    else if alvo = invalid and direcao = -1 and atual.numero = 1
+        for each ep in d.episodios_ficha
+            if ep.temporada = atual.temporada - 1
+                if alvo = invalid then alvo = ep else if ep.numero > alvo.numero then alvo = ep
+            end if
+        end for
     end if
+    if alvo = invalid then return invalid
+    if m.tempSession <> invalid
+        if m.tempListaVideos <> invalid
+            padrao = CreateObject("roRegex", "(?:s|t)([0-9]{1,2})[ ._-]*e([0-9]{1,3})", "i")
+            for each video in m.tempListaVideos
+                texto = video.episodio + " " + video.arquivo : partes = padrao.Match(texto)
+                if partes.count() >= 3 and Val(partes[1]) = alvo.temporada and Val(partes[2]) = alvo.numero then return {tempVideo:video}
+            end for
+        end if
+        if alvo.versoes <> invalid and alvo.versoes.count() > 0
+            fonte = invalid : mesmaFonte = invalid
+            for each versao in alvo.versoes
+                if versao.fonte = m.currentVideo.fonte
+                    if mesmaFonte = invalid then mesmaFonte = versao
+                    if versao.provedor <> invalid and m.currentVideo.provedor <> invalid and versao.provedor = m.currentVideo.provedor then fonte = versao : exit for
+                end if
+            end for
+            if fonte = invalid then fonte = mesmaFonte
+            if fonte = invalid then return invalid
+            return {tempSource:fonte,temporada:alvo.temporada,numero:alvo.numero}
+        end if
+        return invalid
+    end if
+    if alvo.videos <> invalid
+        mesmaFonte = invalid
+        for each video in alvo.videos
+            if video.fonte = m.currentVideo.fonte
+                if mesmaFonte = invalid then mesmaFonte = video
+                if video.provedor <> invalid and m.currentVideo.provedor <> invalid and video.provedor = m.currentVideo.provedor then return video
+            end if
+        end for
+        return mesmaFonte
+    end if
+    return invalid
+end function
+
+sub atualizarBotaoProximo()
+    m.nextButton.visible = false
 end sub
 
 sub nextEpisodeSelected()
-    if not m.video.visible or m.nextVideo = invalid then return
+    navegarEpisodio(1)
+end sub
+
+sub navegarEpisodio(direcao as integer)
+    if not m.video.visible then return
     proximo = m.nextVideo
+    if direcao = -1 then proximo = m.anteriorVideo
+    if proximo = invalid
+        saveProgress() : stopTemp() : m.video.control = "stop" : m.video.visible = false
+        m.nextButton.visible = false : showDetails()
+        if direcao = 1 then m.message.text = "Próximo episódio não encontrado." else m.message.text = "Episódio anterior não encontrado."
+        return
+    end if
+    if proximo.tempVideo <> invalid and m.tempSession <> invalid
+        saveProgress() : m.nextButton.visible = false : m.video.control = "stop" : m.video.visible = false
+        m.currentVideo = proximo.tempVideo : m.startFromZero = false : playVideo() : return
+    end if
+    if proximo.tempSource <> invalid and m.tempSession <> invalid
+        m.preparandoFonte = proximo.tempSource
+        m.fallbackTentado = false
+        payload={id:proximo.tempSource.id,experimental:m.streamingExperimental}
+        if proximo.tempSource.pacote_episodios = true then payload.episodio_alvo=[proximo.temporada,proximo.numero]
+        saveProgress() : stopTemp() : m.nextButton.visible = false : m.video.control = "stop" : m.video.visible = false
+        m.tempOrigin = "details" : request("/api/assistir/iniciar",FormatJson(payload),"tempStarted") : return
+    end if
     if proximo.tempNext = true and m.tempSession <> invalid
-        payload={sessao:m.tempSession,id:m.currentVideo.id,posicao:m.video.position,duracao:m.video.duration}
+        payload={sessao:m.tempSession,id:m.currentVideo.id,posicao:m.video.position,duracao:m.video.duration,direcao:direcao}
         saveProgress() : m.nextButton.visible = false : m.video.control = "stop" : m.video.visible = false
         m.nextVideo = invalid : request("/api/assistir/proximo",FormatJson(payload),"tempNextStarted")
         return
@@ -1171,7 +1321,7 @@ sub saveProgress()
     if m.currentVideo = invalid or m.video.duration <= 0 then return
     t = CreateObject("roSGNode", "RequestTask")
     t.base = m.base : t.token = m.token : t.path = "/api/progresso"
-    t.payload = FormatJson({id:m.currentVideo.id, posicao:m.video.position, duracao:m.video.duration})
+    t.payload = FormatJson({id:m.currentVideo.id, posicao:m.video.position, duracao:m.video.duration,sessao:m.tempSession})
     clock = CreateObject("roDateTime")
     m.currentVideo.historico = {posicao:m.video.position, duracao:m.video.duration, atualizado:clock.asSeconds()}
     m.fichaNeedsRefresh = true
@@ -1209,9 +1359,43 @@ sub videoState()
 end sub
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
-    if m.video.visible and m.nextButton.hasFocus() and (key = "up" or key = "back")
-        m.video.setFocus(true)
+    if m.video.visible and m.currentVideo <> invalid and (key = "fastforward" or key = "rewind")
+        serie = false
+        if m.ficha <> invalid
+            if m.ficha.tipo_obra = "tv" then serie = true
+            if m.ficha.metadata <> invalid and m.ficha.metadata.tipo = "tv" then serie = true
+        end if
+        if serie
+            if key = "fastforward"
+                if m.fastForwardArmed and m.fastForwardClock.TotalMilliseconds() <= 1200 then m.fastForwardArmed = false : navegarEpisodio(1) : return true
+                m.fastForwardClock.Mark() : m.fastForwardArmed = true : m.rewindArmed = false
+            else
+                if m.rewindArmed and m.rewindClock.TotalMilliseconds() <= 1200 then m.rewindArmed = false : navegarEpisodio(-1) : return true
+                m.rewindClock.Mark() : m.rewindArmed = true : m.fastForwardArmed = false
+            end if
+        end if
+        destino = m.video.position
+        if key = "rewind" then destino = destino - 10 else destino = destino + 10
+        if destino < 0 then destino = 0
+        m.video.seek = destino
         return true
+    end if
+    if m.video.visible and m.nextButton.hasFocus() and (key = "up" or key = "back")
+        m.top.setFocus(true)
+        return true
+    end if
+    if m.video.visible and m.currentVideo <> invalid and not m.nextButton.hasFocus()
+        if key = "play" or key = "OK"
+            if m.video.state = "paused" then m.video.control = "resume" else m.video.control = "pause"
+            return true
+        end if
+        if key = "left" or key = "right" or key = "rewind" or key = "fastforward"
+            destino=m.video.position
+            if key = "left" or key = "rewind" then destino=destino-10 else destino=destino+10
+            if destino < 0 then destino=0
+            m.video.seek=destino
+            return true
+        end if
     end if
     if key = "options" and m.mode = "catalog" and m.grid.visible
         showMenu()
@@ -1229,6 +1413,8 @@ function onKeyEvent(key as string, press as boolean) as boolean
             if m.subtitleContext.episodio > 0 then showEpisodeDetail() else showDetails()
         else if m.mode = "tempVersions"
             if m.tempOrigin = "episode" then showEpisodeDetail() else showDetails()
+        else if m.mode = "resumeMode"
+            if m.resumeOrigin = "episode" then showEpisodeDetail() else showDetails()
         else if m.mode = "menu"
             return false
         else if m.mode = "titlePlaybackActions"

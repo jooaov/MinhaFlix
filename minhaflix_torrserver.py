@@ -21,6 +21,7 @@ from contextlib import closing
 
 import player
 import organizacao_torrent
+import reserva_streaming
 
 ROOT = Path(__file__).resolve().parent
 CONFIG = ROOT / 'minhaflix_streaming.json'
@@ -46,6 +47,9 @@ def settings():
         if not isinstance(raw, dict):
             raise ValueError('minhaflix_streaming.json deve conter um objeto JSON.')
         cfg.update(raw)
+    if reserva_streaming.ARQUIVO.is_file():
+        cfg['reserve_seconds'] = reserva_streaming.ler()
+        cfg['adaptive_buffer'] = False
     if cfg['engine'] not in ('qbittorrent', 'torrserver'):
         raise ValueError('engine deve ser qbittorrent ou torrserver.')
     if cfg['encoder'] not in ('cpu', 'amf'):
@@ -439,6 +443,7 @@ def status(s):
         atual = organizacao_torrent.episodio_arquivo((job.get('file') or {}).get('path',''),item)
         chaves=sorted(set(ep for f in st.get('file_stats') or [] if (ep:=organizacao_torrent.episodio_arquivo(f.get('path',''),item))))
         seguinte=next((ep for ep in chaves if atual and ep==(atual[0],atual[1]+1)),None)
+        anterior=next((ep for ep in chaves if atual and ep==(atual[0],atual[1]-1)),None)
     if error:
         return {'estado': 'erro', 'mensagem': error, 'videos': [], 'engine': 'torrserver'}
     speed = float(st.get('download_speed') or 0) / 1048576
@@ -449,14 +454,15 @@ def status(s):
         msg = 'TorrServer · ' + ('reprodução direta' if mode == 'direct' else 'reserva HLS pronta')
     return {'estado': 'pronto' if ready else 'preparando', 'progresso': 1 if ready else min(.99, seconds / max(1, pos + target)),
             'mensagem': msg, 'tempo_restante_segundos': None, 'videos': [dict(vid)] if ready and vid else [],
-            'engine': 'torrserver', 'prepared_seconds': seconds, 'reserve_seconds': target,'proximo_episodio':list(seguinte) if seguinte else None}
+            'engine': 'torrserver', 'prepared_seconds': seconds, 'reserve_seconds': target,'proximo_episodio':list(seguinte) if seguinte else None,'episodio_anterior':list(anterior) if anterior else None}
 
-def proximo(s,persist):
+def proximo(s,persist,direcao=1):
+    if direcao not in (-1,1):raise ValueError('Direção inválida.')
     with LOCK:
         job=JOBS.get(s['id'])
         if not job or job['stop'].is_set() or not job.get('ready'):raise ValueError('Streaming não está pronto.')
         atual=organizacao_torrent.episodio_arquivo((job.get('file') or {}).get('path',''),s['item'])
-        proximos=[f for f in job['status'].get('file_stats') or [] if atual and organizacao_torrent.episodio_arquivo(f.get('path',''),s['item'])==(atual[0],atual[1]+1)]
+        proximos=[f for f in job['status'].get('file_stats') or [] if atual and organizacao_torrent.episodio_arquivo(f.get('path',''),s['item'])==(atual[0],atual[1]+direcao)]
         if len(proximos)!=1:raise ValueError('Próximo episódio não identificado com segurança neste torrent.')
         job['stop'].set();proc=job['proc'];readers=list(job['readers'])
     terminate(proc)
@@ -465,7 +471,7 @@ def proximo(s,persist):
         except OSError:pass
     job['thread'].join(timeout=30)
     if job['thread'].is_alive():raise RuntimeError('Aguarde o encerramento do episódio anterior.')
-    s['episodio_alvo']=[atual[0],atual[1]+1];persist(s)
+    s['episodio_alvo']=[atual[0],atual[1]+direcao];persist(s)
     novo={'session':dict(s),'cfg':job['cfg'],'folder':job['folder'].parent / ('ts_hls_'+str(time.time_ns())), 'stop':threading.Event(),
           'proc':None,'mode':'hls','ready':False,'error':'','done':False,'seconds':0.0,'target':job['cfg']['reserve_seconds'],
           'position':0.0,'status':job['status'],'file':None,'video':None,'readers':set(),'samples':collections.deque(maxlen=15)}

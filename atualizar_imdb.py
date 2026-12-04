@@ -20,7 +20,9 @@ def atualizar_notas():
    if len(batch)>=10000:c.executemany('INSERT INTO notas_novas VALUES(?,?,?)',batch);total+=len(batch);batch.clear();c.commit()
   if batch:c.executemany('INSERT INTO notas_novas VALUES(?,?,?)',batch);total+=len(batch);c.commit()
   if total<100000:raise ValueError('Arquivo de notas incompleto')
-  c.execute('BEGIN IMMEDIATE');c.execute('DROP TABLE notas');c.execute('ALTER TABLE notas_novas RENAME TO notas');c.commit()
+  c.execute('BEGIN IMMEDIATE');c.execute('DROP TABLE notas');c.execute('ALTER TABLE notas_novas RENAME TO notas')
+  c.execute('CREATE TABLE IF NOT EXISTS atualizacao_estado(chave TEXT PRIMARY KEY, valor REAL NOT NULL)')
+  c.execute("INSERT OR REPLACE INTO atualizacao_estado VALUES ('notas',?)",(time.time(),));c.commit()
  log('Notas IMDb importadas:',total)
 def localizar(d):
  titulo=d.get('titulo') or '';tipo=d.get('tipo');data=d.get('data') or ''
@@ -41,10 +43,15 @@ def main():
  keyfile=ROOT/'tmdb_credenciais.dat'
  if not keyfile.exists():raise RuntimeError('Credencial TMDB não encontrada')
  tmdb_dados.KEY=catalogo_celular.dpapi(keyfile.read_bytes(),False).decode('utf8')
- with closing(imdb_dados.db()) as c:count=c.execute('SELECT count(*) FROM notas').fetchone()[0]
- if count<100000:atualizar_notas()
- next_update=time.time()+7*86400
+ with closing(imdb_dados.db()) as c:
+  c.execute('CREATE TABLE IF NOT EXISTS atualizacao_estado(chave TEXT PRIMARY KEY, valor REAL NOT NULL)');c.commit()
+  count=c.execute('SELECT count(*) FROM notas').fetchone()[0]
+  ultima=c.execute("SELECT valor FROM atualizacao_estado WHERE chave='notas'").fetchone()
+ next_update=(ultima[0]+7*86400) if ultima and count>=100000 else 0
  while True:
+  if time.time()>=next_update:
+   try:atualizar_notas();next_update=time.time()+7*86400
+   except Exception as e:log('Erro ao atualizar notas:',type(e).__name__,str(e)[:200]);next_update=time.time()+3600
   with closing(sqlite3.connect(tmdb_dados.DB,timeout=30)) as c:rows=c.execute('SELECT pagina,dados FROM titulos').fetchall()
   with closing(imdb_dados.db()) as c:done={p:t for p,t in c.execute('SELECT pagina,titulo FROM vinculos')}
   pending=[]
@@ -56,6 +63,7 @@ def main():
    if done.get(page)!=fingerprint:pending.append((page,d,fingerprint))
   log('Títulos aguardando identificação:',len(pending))
   for page,d,fp in pending:
+   if time.time()>=next_update:break
    try:
     imdb=localizar(d)
     with closing(imdb_dados.db()) as c:c.execute('INSERT OR REPLACE INTO vinculos VALUES(?,?,?,?,?)',(page,imdb,'ok' if imdb else 'nao_encontrado',fp,time.time()));c.commit()
@@ -63,9 +71,6 @@ def main():
    except Exception as e:
     log('Erro temporário ao consultar TMDB; tentativa posterior:',type(e).__name__)
     time.sleep(30)
-  if time.time()>=next_update:
-   try:atualizar_notas();next_update=time.time()+7*86400
-   except Exception as e:log('Erro ao atualizar notas:',type(e).__name__);next_update=time.time()+3600
   time.sleep(60)
 if __name__=='__main__':
  lock=(ROOT/'imdb_indexacao.lock').open('a+b')

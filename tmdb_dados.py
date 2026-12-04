@@ -73,7 +73,7 @@ def consultar(titulo):
   except urllib.error.HTTPError as exc:
    if exc.code!=404:raise
  genres=d.get('genres',[])
- return {'estado':'pronto','versao':2,'sinopse':d.get('overview',''),'imagem':img(d.get('poster_path'),'w500'),'elenco':elenco,'titulo':d.get('title') or d.get('name',''),'fonte':'TMDB','tipo':tipo,'nota':d.get('vote_average') if d.get('vote_count',0)>0 else None,'generos':[g.get('name','') for g in genres],'genero_ids':[g.get('id') for g in genres],'duracao':d.get('runtime') if tipo=='movie' else None,'data':d.get('release_date') or d.get('first_air_date') or '', 'episodios':episodios}
+ return {'estado':'pronto','versao':2,'sinopse':d.get('overview',''),'imagem':img(d.get('poster_path'),'w500'),'elenco':elenco,'titulo':d.get('title') or d.get('name',''),'titulo_original':d.get('original_title') or d.get('original_name',''),'fonte':'TMDB','tipo':tipo,'nota':d.get('vote_average') if d.get('vote_count',0)>0 else None,'generos':[g.get('name','') for g in genres],'genero_ids':[g.get('id') for g in genres],'duracao':d.get('runtime') if tipo=='movie' else None,'data':d.get('release_date') or d.get('first_air_date') or '', 'episodios':episodios}
 
 def agendar(page,title,prioridade=False):
  if not page or not title or not KEY:return
