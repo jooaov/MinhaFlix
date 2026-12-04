@@ -5,8 +5,11 @@ from urllib.parse import parse_qs,urlsplit
 def identificador(link):
     if not link.lower().startswith('magnet:?'):return None
     for xt in parse_qs(urlsplit(link).query).get('xt',[]):
-        if xt.lower().startswith('urn:btih:'):
-            h=xt[9:].lower()
+        nested=re.fullmatch(r'(?i)u?magnet:\?xt=(urn:?btih:?(?:[0-9a-f]{40}|[a-z2-7]{32}))',xt)
+        if nested:xt=nested.group(1)
+        match=re.fullmatch(r'(?i)urn:?btih:?([0-9a-f]{40}|[a-z2-7]{32})',xt)
+        if match:
+            h=match.group(1).lower()
             if re.fullmatch('[0-9a-f]{40}',h):return h
             if re.fullmatch('[a-z2-7]{32}',h):
                 try:return base64.b32decode(h.upper()).hex()
@@ -39,6 +42,7 @@ def filtrar(db,page,links,fonte):
     db.execute('DELETE FROM magnet_indice WHERE pagina=?',(page,))
     aceitos=[];seen=set()
     for link in links:
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='seeds_removidos'").fetchone() and db.execute('SELECT 1 FROM seeds_removidos WHERE pagina=? AND link=?',(page,link)).fetchone():continue
         h=identificador(link)
         if h and (h in seen or db.execute('SELECT 1 FROM magnet_indice WHERE hash=? LIMIT 1',(h,)).fetchone()):continue
         aceitos.append(link)

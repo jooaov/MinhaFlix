@@ -1,11 +1,11 @@
 """Estimativa por tracker UDP para opções de um título, sem iniciar torrents."""
 import ipaddress,secrets,socket,struct,threading,time,urllib.parse
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor,as_completed
 LOCK=threading.Lock();CACHE={};PENDING=set();POOL=ThreadPoolExecutor(max_workers=3,thread_name_prefix='seeds')
 # Fixed public trackers avoid making arbitrary network requests from catalogue data.
-TRACKERS=[('tracker.opentrackr.org',1337),('open.stealth.si',80),('tracker.torrent.eu.org',451),('tracker.openbittorrent.com',80)]
+TRACKERS=[('tracker.opentrackr.org',1337),('open.stealth.si',80),('tracker.torrent.eu.org',451),('tracker.openbittorrent.com',80),('explodie.org',6969),('tracker.dler.org',6969),('open.demonii.com',1337)]
 
-def scrape(host,port,hashes):
+def scrape_detalhes(host,port,hashes):
  addrs=socket.getaddrinfo(host,port,type=socket.SOCK_DGRAM)
  addr=next((x for x in addrs if ipaddress.ip_address(x[4][0]).is_global),None)
  if not addr:raise OSError('Tracker indisponível')
@@ -21,17 +21,33 @@ def scrape(host,port,hashes):
   if len(reply)<8+12*len(hashes):raise ValueError('Resposta incompleta')
   action,tid=struct.unpack('!II',reply[:8])
   if action!=2 or tid!=transaction:raise ValueError('Resposta inválida')
-  return {h:struct.unpack_from('!III',reply,8+12*i)[0] for i,h in enumerate(hashes)}
+  result={}
+  for i,h in enumerate(hashes):
+   seeds,downloads,leechers=struct.unpack_from('!III',reply,8+12*i)
+   result[h]={'seeds':seeds,'leechers':leechers}
+  return result
+
+def scrape(host,port,hashes):
+ return {h:v['seeds'] for h,v in scrape_detalhes(host,port,hashes).items()}
 
 def worker(items):
  # Compare independent tracker estimates; do not sum overlapping swarms.
- results={h:[] for h,_ in items}
+ results={h:[] for h,_,_ in items}
+ originais={h:original for h,_,original in items}
+ jobs=[]
  for host,port in TRACKERS:
-  batch=[h for h,allowed in items if (host,port) in allowed][:60]
-  if not batch:continue
-  try:
-   for h,seeds in scrape(host,port,batch).items():results[h].append(seeds)
-  except (OSError,ValueError,struct.error):pass
+  batch=[h for h,allowed,_ in items if (host,port) in allowed][:60]
+  if batch:jobs.append((host,port,batch))
+ def verificar(job):
+  try:return scrape(*job)
+  except (OSError,ValueError,struct.error):return {}
+ with ThreadPoolExecutor(max_workers=4) as pool:
+  futures={pool.submit(verificar,job):(job[0],job[1]) for job in jobs}
+  for future in as_completed(futures):
+   for h,seeds in future.result().items():
+    if seeds>0 or futures[future] in originais[h]:
+     results[h].append(seeds)
+     with LOCK:CACHE[h]={'seeds':max(results[h]),'expira':time.monotonic()+600}
  now=time.monotonic()
  with LOCK:
   for h,values in results.items():
@@ -54,7 +70,9 @@ def consultar(items):
      u=urllib.parse.urlsplit(raw)
      if u.scheme=='udp' and (u.hostname,u.port or 80) in TRACKERS:present.add((u.hostname,u.port or 80))
     except ValueError:pass
-   PENDING.add(h);todo.append((h,present))
+   allowed=set(present)
+   if x.get('torrent_v2'):allowed.update(TRACKERS)
+   PENDING.add(h);todo.append((h,allowed,present))
   if len(CACHE)>20000:
    for k in list(CACHE):
     if CACHE[k]['expira']<=now:CACHE.pop(k,None)

@@ -1,0 +1,507 @@
+(W) 2026-11-26T18:47:48 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: -1 (unknown HTTP error)"
+(W) 2026-11-26T18:47:48 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: -1 (unknown HTTP error)"
+(I) 2026-11-26T18:50:26 - Êxito ao escutar no IP. IP: "192.168.0.12". Porta: "TCP/53453"
+(I) 2026-11-26T18:50:26 - Êxito ao escutar no IP. IP: "192.168.0.12". Porta: "UDP/53453"
+(I) 2026-11-26T18:50:26 - Êxito ao escutar no IP. IP: "fe80::8c02:6f43:da35:5c61%17". Porta: "TCP/53453"
+(I) 2026-11-26T18:50:26 - Êxito ao escutar no IP. IP: "fe80::8c02:6f43:da35:5c61%17". Porta: "UDP/53453"
+(I) 2026-11-26T18:50:27 - Êxito ao escutar no IP. IP: "fd00::14cb:6f01:e813:fa7". Porta: "TCP/53453"
+(I) 2026-11-26T18:50:27 - Êxito ao escutar no IP. IP: "fd00::14cb:6f01:e813:fa7". Porta: "UDP/53453"
+(I) 2026-11-26T18:50:27 - Êxito ao escutar no IP. IP: "fd00::b927:b058:16a4:d95c". Porta: "TCP/53453"
+(I) 2026-11-26T18:50:27 - Êxito ao escutar no IP. IP: "fd00::b927:b058:16a4:d95c". Porta: "UDP/53453"
+(I) 2026-11-26T18:53:31 - Êxito ao escutar no IP. IP: "192.168.0.12". Porta: "TCP/53453"
+(I) 2026-11-26T18:53:31 - Êxito ao escutar no IP. IP: "192.168.0.12". Porta: "UDP/53453"
+(I) 2026-11-26T18:53:31 - Êxito ao escutar no IP. IP: "fe80::8c02:6f43:da35:5c61%17". Porta: "TCP/53453"
+(I) 2026-11-26T18:53:31 - Êxito ao escutar no IP. IP: "fe80::8c02:6f43:da35:5c61%17". Porta: "UDP/53453"
+(I) 2026-11-26T18:53:36 - Êxito ao escutar no IP. IP: "fd00::14cb:6f01:e813:fa7". Porta: "TCP/53453"
+(I) 2026-11-26T18:53:36 - Êxito ao escutar no IP. IP: "fd00::14cb:6f01:e813:fa7". Porta: "UDP/53453"
+(I) 2026-11-26T18:53:36 - Êxito ao escutar no IP. IP: "fd00::3d92:22ca:2f0e:8ee1". Porta: "TCP/53453"
+(I) 2026-11-26T18:53:36 - Êxito ao escutar no IP. IP: "fd00::3d92:22ca:2f0e:8ee1". Porta: "UDP/53453"
+(I) 2026-11-26T18:54:13 - Port forwarding succeeded. Protocol: UPnP. External port: 46837. Message: "successfully mapped port using UPnP. external port: TCP/46837"
+(I) 2026-11-26T18:54:13 - Port forwarding succeeded. Protocol: UPnP. External port: 44023. Message: "successfully mapped port using UPnP. external port: UDP/44023"
+(I) 2026-11-26T18:54:14 - Port forwarding succeeded. Protocol: UPnP. External port: 40390. Message: "successfully mapped port using UPnP. external port: TCP/40390"
+(I) 2026-11-26T18:54:15 - Port forwarding succeeded. Protocol: UPnP. External port: 49840. Message: "successfully mapped port using UPnP. external port: UDP/49840"
+(W) 2026-11-26T18:55:04 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: -1 (unknown HTTP error)"
+(W) 2026-11-26T18:55:04 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: -1 (unknown HTTP error)"
+(W) 2026-11-26T18:55:04 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: -1 (unknown HTTP error)"
+(W) 2026-11-26T18:55:04 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: -1 (unknown HTTP error)"
+(N) 2026-11-26T19:24:29 - Finalização do qBittorrent iniciada
+(N) 2026-11-26T19:24:29 - Salvamento dos dados de retomada concluído.
+(N) 2026-11-26T19:24:39 - Sessão Bittorrent encerrada em sucesso.
+(N) 2026-11-26T19:24:39 - O qBittorrent agora está pronto para ser fechado
+(N) 2026-12-01T21:38:20 - Load Qt translation successful. Locale: pt_BR.
+(N) 2026-12-01T21:38:20 - Load qBittorrent translation successful. Locale: pt_BR.
+(N) 2026-12-01T21:38:20 - qBittorrent v5.3.1 iniciado. ID do proceso: 20628
+(N) 2026-12-01T21:38:20 - Usando diretório das configurações: C:\Users\João\AppData\Roaming\qBittorrent
+(N) 2026-12-01T21:38:20 - Tentando escutar na seguinte lista de endereços de IP: "0.0.0.0:53453,[::]:53453"
+(I) 2026-12-01T21:38:20 - ID do par: "-qB5310-"
+(I) 2026-12-01T21:38:20 - Agente do Usuário HTTP: "qBittorrent/5.3.1"
+(I) 2026-12-01T21:38:20 - Suporte a Tabela do Hash Distribuído (DHT): LIGADO
+(I) 2026-12-01T21:38:20 - Suporte a Descoberta de Pares locais: LIGADO
+(I) 2026-12-01T21:38:20 - Suporte para Troca de Pares (PeX): LIGADO
+(I) 2026-12-01T21:38:20 - Modo anônimo: DESLIGADO
+(I) 2026-12-01T21:38:20 - Suporte a criptografia: LIGADO
+(I) 2026-12-01T21:38:20 - Suporte UPnP/NAT-PMP: LIGADO
+(I) 2026-12-01T21:38:20 - Êxito ao escutar no IP. IP: "172.21.57.109". Porta: "TCP/53453"
+(I) 2026-12-01T21:38:20 - Êxito ao escutar no IP. IP: "172.21.57.109". Porta: "UDP/53453"
+(I) 2026-12-01T21:38:20 - Êxito ao escutar no IP. IP: "192.168.0.5". Porta: "TCP/53453"
+(I) 2026-12-01T21:38:20 - Êxito ao escutar no IP. IP: "192.168.0.5". Porta: "UDP/53453"
+(I) 2026-12-01T21:38:20 - Êxito ao escutar no IP. IP: "127.0.0.1". Porta: "TCP/53453"
+(I) 2026-12-01T21:38:20 - Êxito ao escutar no IP. IP: "127.0.0.1". Porta: "UDP/53453"
+(I) 2026-12-01T21:38:20 - Êxito ao escutar no IP. IP: "fd00::5894:b9:e5f8:b615". Porta: "TCP/53453"
+(I) 2026-12-01T21:38:20 - Êxito ao escutar no IP. IP: "fd00::5894:b9:e5f8:b615". Porta: "UDP/53453"
+(I) 2026-12-01T21:38:20 - Êxito ao escutar no IP. IP: "fd00::cad:5d75:f8ec:8862". Porta: "TCP/53453"
+(I) 2026-12-01T21:38:20 - Êxito ao escutar no IP. IP: "fd00::cad:5d75:f8ec:8862". Porta: "UDP/53453"
+(I) 2026-12-01T21:38:20 - Êxito ao escutar no IP. IP: "fe80::dc69:3c92:b124:5a44%10". Porta: "TCP/53453"
+(I) 2026-12-01T21:38:20 - Êxito ao escutar no IP. IP: "fe80::dc69:3c92:b124:5a44%10". Porta: "UDP/53453"
+(I) 2026-12-01T21:38:20 - Êxito ao escutar no IP. IP: "::1". Porta: "TCP/53453"
+(I) 2026-12-01T21:38:20 - Êxito ao escutar no IP. IP: "::1". Porta: "UDP/53453"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "Starfield (2023)"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "KINGDOM HEARTS HD 1.5 2B 2.5 ReMIX 28Network Fix 2B MULTi629 - 5BDODI Repack5D"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "The Blood of Dawnwalker (2026)"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "www.UIndex.org    -    Resident.Evil.2026.1080p.TELESYNC.MULTi.x264-DKS"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "Verity.2026.1080p.CAMRip.Legendado.mkv"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "Duna - Parte Dois 2024 1080p FULL HD WEB-DL DUAL 5.1"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "O.Instituto.S01E07.1080p.WEB-DL.DUAL.5.1"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "The.Institute.S01E03.1080p.WEB-DL.DUAL.5.1"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "O.Instituto.S01E08.1080p.WEB-DL.DUAL.5.1"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "The.Institute.S01E01-02.1080p.WEB-DL.DUAL.5.1"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "Dungeons.e.Dragons.Honra.Entre.Rebeldes.2023.WEB-DL.1080p.x264.DUAL.5.1-SF"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "O.Instituto.S01E05.1080p.WEB-DL.DUAL.5.1"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "The.Institute.S01E04.1080p.WEB-DL.DUAL.5.1"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "Verity_2026_Dub"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "O.Instituto.S01E06.1080p.WEB-DL.DUAL.5.1"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "Duna 2021 REPACK 1080p WEB-DL DUAL 5.1"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "The Legend of Zelda Tears of the Kingdom [NSP]"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "Solo.Leveling.S02.2025.COMPLETA.1080p.x264.WEB-DL.DUAL-SF"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "Vingadores - Era de Ultron (2015) 1080p 5.1 Dublado - Alan_680"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "TLoZ OoT - PC Remake [Steam Verde].zip"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "The Legend of Zelda - Ocarina of Time [FitGirl Switch 2 Repack]"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "GTA6.Xbox.v1.0.2.1-CYBERLEEK"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "Michael 2026 WEB-DL 1080p x264 DUAL 5.1"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "early_xmas"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "Outra Mamãe.2026.1080p.WEB-DL.x264.DUAL.5.1"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "O Instituto S02E01 WEB-DL 1080p x264 DUAL 5.1"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "The Legend of Zelda Ocarina of Time"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "God of War III Remastered by Igruha"
+(N) 2026-12-01T21:38:20 - Torrent restaurado. Torrent: "Coleção.Jogos.Vorazes.2012-2023.WEB-DL.1080p.x264.DUAL.2.0-SF"
+(I) 2026-12-01T21:38:20 - Banco de dados da geo-localização dos IPs carregado. Tipo: DBIP-Country-Lite. Data do build: Sat Oct 31 23:47:39 2026.
+(W) 2026-12-01T21:38:21 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "KINGDOM HEARTS HD 1.5 2B 2.5 ReMIX 28Network Fix 2B MULTi629 - 5BDODI Repack5D". Motivo: "Kingdom Hearts HD ReMIX - [DODI Repack] fast resume rejected. file_stat(D:\Kingdom Hearts HD ReMIX - [DODI Repack]\data2.doi): mismatching file size"
+(W) 2026-12-01T21:38:21 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "www.UIndex.org    -    Resident.Evil.2026.1080p.TELESYNC.MULTi.x264-DKS". Motivo: "www.UIndex.org    -    Resident.Evil.2026.1080p.TELESYNC.MULTi.x264-DKS fast resume rejected. file_stat(C:\Users\João\Downloads\www.UIndex.org    -    Resident.Evil.2026.1080p.TELESYNC.MULTi.x264-DKS\Resident.Evil.2026.1080p.TELESYNC.MULTi.x264-DKS.mkv): mismatching file size"
+(W) 2026-12-01T21:38:21 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "O.Instituto.S01E07.1080p.WEB-DL.DUAL.5.1". Motivo: "O.Instituto.S01E07.1080p.WEB-DL.DUAL.5.1 fast resume rejected. file_stat(C:\Users\João\Videos\O.Instituto.S01E07.1080p.WEB-DL.DUAL.5.1\O.Instituto.S01E07.1080p.WEB-DL.DUAL.5.1.mkv): mismatching file size"
+(W) 2026-12-01T21:38:21 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "O.Instituto.S01E08.1080p.WEB-DL.DUAL.5.1". Motivo: "O.Instituto.S01E08.1080p.WEB-DL.DUAL.5.1 fast resume rejected. file_stat(C:\Users\João\Videos\O.Instituto.S01E08.1080p.WEB-DL.DUAL.5.1\O.Instituto.S01E08.1080p.WEB-DL.DUAL.5.1.mkv): mismatching file size"
+(W) 2026-12-01T21:38:21 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "Dungeons.e.Dragons.Honra.Entre.Rebeldes.2023.WEB-DL.1080p.x264.DUAL.5.1-SF". Motivo: "Dungeons.e.Dragons.Honra.Entre.Rebeldes.2023.WEB-DL.1080p.x264.DUAL.5.1-SF fast resume rejected. file_stat(C:\Users\João\Videos\Dungeons.e.Dragons.Honra.Entre.Rebeldes.2023.WEB-DL.1080p.x264.DUAL.5.1-SF\Dungeons.e.Dragons.Honra.Entre.Rebeldes.2023.WEB-DL.1080p.x264.DUAL.5.1-SF.mkv): mismatching file size"
+(W) 2026-12-01T21:38:21 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "The.Institute.S01E03.1080p.WEB-DL.DUAL.5.1". Motivo: "The.Institute.S01E03.1080p.WEB-DL.DUAL.5.1 fast resume rejected. file_stat(C:\Users\João\Videos\The.Institute.S01E03.1080p.WEB-DL.DUAL.5.1\The.Institute.S01E03.1080p.WEB-DL.DUAL.5.1.mkv): mismatching file size"
+(W) 2026-12-01T21:38:21 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "O.Instituto.S01E05.1080p.WEB-DL.DUAL.5.1". Motivo: "O.Instituto.S01E05.1080p.WEB-DL.DUAL.5.1 fast resume rejected. file_stat(C:\Users\João\Videos\O.Instituto.S01E05.1080p.WEB-DL.DUAL.5.1\O.Instituto.S01E05.1080p.WEB-DL.DUAL.5.1.mkv): mismatching file size"
+(W) 2026-12-01T21:38:21 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "The.Institute.S01E04.1080p.WEB-DL.DUAL.5.1". Motivo: "The.Institute.S01E04.1080p.WEB-DL.DUAL.5.1 fast resume rejected. file_stat(C:\Users\João\Videos\The.Institute.S01E04.1080p.WEB-DL.DUAL.5.1\The.Institute.S01E04.1080p.WEB-DL.DUAL.5.1.mkv): mismatching file size"
+(W) 2026-12-01T21:38:21 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "Verity_2026_Dub". Motivo: "Verity_2026_Dub fast resume rejected. file_stat(C:\Users\João\Videos\Verity_2026_Dub\WWW.XFILME.ORG.url): mismatching file size"
+(W) 2026-12-01T21:38:21 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "O.Instituto.S01E06.1080p.WEB-DL.DUAL.5.1". Motivo: "O.Instituto.S01E06.1080p.WEB-DL.DUAL.5.1 fast resume rejected. file_stat(C:\Users\João\Videos\O.Instituto.S01E06.1080p.WEB-DL.DUAL.5.1\O.Instituto.S01E06.1080p.WEB-DL.DUAL.5.1.mkv): mismatching file size"
+(W) 2026-12-01T21:38:21 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "Duna 2021 REPACK 1080p WEB-DL DUAL 5.1". Motivo: "Duna 2021 REPACK 1080p WEB-DL DUAL 5.1 fast resume rejected. file_stat(C:\Users\João\Videos\Duna 2021 REPACK 1080p WEB-DL DUAL 5.1\Duna 2021 WEB-DL REPACK 1080p DUAL 5.1.mkv): mismatching file size"
+(W) 2026-12-01T21:38:21 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "TLoZ OoT - PC Remake [Steam Verde].zip". Motivo: "TLoZ OoT - PC Remake [Steam Verde].zip fast resume rejected. file_stat(C:\Users\João\Downloads\TLoZ OoT - PC Remake [Steam Verde].zip): mismatching file size"
+(W) 2026-12-01T21:38:21 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "The.Institute.S01E01-02.1080p.WEB-DL.DUAL.5.1". Motivo: "The.Institute.S01E01-02.1080p.WEB-DL.DUAL.5.1 fast resume rejected. file_stat(C:\Users\João\Videos\The.Institute.S01E01-02.1080p.WEB-DL.DUAL.5.1\The.Institute.S01E02.1080p.WEB-DL.DUAL.5.1.mkv): mismatching file size"
+(W) 2026-12-01T21:38:21 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "The Legend of Zelda Tears of the Kingdom [NSP]". Motivo: "The Legend of Zelda Tears of the Kingdom [NSP] fast resume rejected. file_stat(C:\Users\João\Downloads\The Legend of Zelda Tears of the Kingdom [NSP]\The Legend of Zelda Tears of the Kingdom [0100F2C0115B6000][v0].nsp): mismatching file size"
+(W) 2026-12-01T21:38:21 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "Vingadores - Era de Ultron (2015) 1080p 5.1 Dublado - Alan_680". Motivo: "Vingadores - Era de Ultron (2015) 1080p 5.1 Dublado - Alan_680 fast resume rejected. file_stat(C:\Users\João\Videos\Vingadores - Era de Ultron (2015) 1080p 5.1 Dublado - Alan_680\Blu_Ray.jpg): mismatching file size"
+(W) 2026-12-01T21:38:21 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "Solo.Leveling.S02.2025.COMPLETA.1080p.x264.WEB-DL.DUAL-SF". Motivo: "Solo.Leveling.S02.2025.COMPLETA.1080p.x264.WEB-DL.DUAL-SF fast resume rejected. file_stat(C:\Users\João\Videos\Solo.Leveling.S02.2025.COMPLETA.1080p.x264.WEB-DL.DUAL-SF\Solo.Leveling.S02E13.1080p.x264.WEB-DL.DUAL-SF.mkv): mismatching file size"
+(W) 2026-12-01T21:38:21 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "Duna - Parte Dois 2024 1080p FULL HD WEB-DL DUAL 5.1". Motivo: "Duna - Parte Dois 2024 1080p FULL HD WEB-DL DUAL 5.1 fast resume rejected. file_stat(C:\Users\João\Videos\Duna - Parte Dois 2024 1080p FULL HD WEB-DL DUAL 5.1\Comando.LA - Duna - Parte Dois 2024 1080p FULL HD WEB-DL DUAL 5.1.mkv): mismatching file size"
+(W) 2026-12-01T21:38:21 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "The Legend of Zelda - Ocarina of Time [FitGirl Switch 2 Repack]". Motivo: "The Legend of Zelda - Ocarina of Time [FitGirl Switch 2 Repack] fast resume rejected. file_stat(C:\Users\João\Downloads\The Legend of Zelda - Ocarina of Time [FitGirl Switch 2 Repack]\fg-01.bin): mismatching file size"
+(W) 2026-12-01T21:38:21 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "Michael 2026 WEB-DL 1080p x264 DUAL 5.1". Motivo: "Michael 2026 WEB-DL 1080p x264 DUAL 5.1 fast resume rejected. file_stat(C:\Users\João\Downloads\Michael 2026 WEB-DL 1080p x264 DUAL 5.1\Michael 2026 WEB-DL 1080p x264 DUAL 5.1.mkv): mismatching file size"
+(W) 2026-12-01T21:38:21 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "The Blood of Dawnwalker (2026)". Motivo: "The Blood of Dawnwalker (2026) fast resume rejected. file_stat(D:\The Blood of Dawnwalker (2026)\The Blood of Dawnwalker\Dawnwalker\Content\Paks\Dawnwalker-Windows.ucas): mismatching file size"
+(W) 2026-12-01T21:38:21 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "Starfield (2023)". Motivo: "Starfield (2023) fast resume rejected. file_stat(D:\Starfield (2023)\Language Packs\German\Data\ShatteredSpace - Voices_de.ba2): mismatching file size"
+(I) 2026-12-01T21:38:21 - Detectado IP externo. IP: "146.70.214.24"
+(I) 2026-12-01T21:38:21 - Banco de dados da geo-localização dos IPs carregado. Tipo: DBIP-Country-Lite. Data do build: Mon Nov 30 23:37:53 2026.
+(I) 2026-12-01T21:38:21 - Banco de dados da geo-localização dos IPs atualizado com sucesso.
+(N) 2026-12-01T21:38:30 - Novo torrent adicionado. Torrent: "Maçã Podre 2026 WEB-DL 1080p x264 DUAL 5.1"
+(W) 2026-12-01T21:40:56 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: no router found"
+(W) 2026-12-01T21:40:56 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: no router found"
+(W) 2026-12-01T21:40:56 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: no router found"
+(W) 2026-12-01T21:40:56 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: no router found"
+(N) 2026-12-01T21:49:26 - Download do torrent concluído. Torrent: "Maçã Podre 2026 WEB-DL 1080p x264 DUAL 5.1"
+(N) 2026-12-01T21:49:38 - Opções salvas.
+(N) 2026-12-01T21:49:38 - Utilizando a interface web incluída.
+(N) 2026-12-01T21:49:38 - A tradução da interface web para o idioma selecionado (pt_BR) foi carregada com sucesso.
+(N) 2026-12-01T21:49:38 - WebUI: Escutando agora no IP: *, porta: 8080
+(N) 2026-12-01T21:50:37 - Torrent parado. Torrent: "GTA6.Xbox.v1.0.2.1-CYBERLEEK"
+(N) 2026-12-01T21:52:03 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-01T21:52:08 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-01T21:52:14 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-01T21:53:52 - Novo torrent adicionado. Torrent: "1f3974033c47a5668a2182c09870da5dd6fcca52"
+(N) 2026-12-01T21:54:26 - Novo torrent adicionado. Torrent: "4d74ebf7b8da007a4e537e513a1b286a36472905"
+(N) 2026-12-01T21:55:24 - Novo torrent adicionado. Torrent: "56cc06f9228884de0e97891d255967c80c91e2d3"
+(N) 2026-12-01T21:55:46 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-01T21:55:56 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-01T21:56:02 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-01T21:56:16 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-01T21:56:16 - Adicionado o rastreador ao torrent. Torrent: "4d74ebf7b8da007a4e537e513a1b286a36472905". Rastreador: "udp://glotorrents.pw:6969/announce"
+(N) 2026-12-01T21:56:16 - Adicionado o rastreador ao torrent. Torrent: "4d74ebf7b8da007a4e537e513a1b286a36472905". Rastreador: "udp://tracker.internetwarriors.net:1337"
+(N) 2026-12-01T21:56:16 - Adicionado o rastreador ao torrent. Torrent: "4d74ebf7b8da007a4e537e513a1b286a36472905". Rastreador: "udp://explodie.org:6969/announce"
+(N) 2026-12-01T21:56:16 - Adicionado o rastreador ao torrent. Torrent: "4d74ebf7b8da007a4e537e513a1b286a36472905". Rastreador: "udp://tracker.leechers-paradise.org:6969/announce"
+(N) 2026-12-01T21:56:16 - Adicionado o rastreador ao torrent. Torrent: "4d74ebf7b8da007a4e537e513a1b286a36472905". Rastreador: "udp://eddie4.nl:6969/announce"
+(N) 2026-12-01T21:56:16 - Adicionado o rastreador ao torrent. Torrent: "4d74ebf7b8da007a4e537e513a1b286a36472905". Rastreador: "udp://tracker.opentrackr.org:1337/announce"
+(N) 2026-12-01T21:56:16 - Adicionado o rastreador ao torrent. Torrent: "4d74ebf7b8da007a4e537e513a1b286a36472905". Rastreador: "udp://torrent.gresille.org:80/announce"
+(N) 2026-12-01T21:56:16 - Adicionado o rastreador ao torrent. Torrent: "4d74ebf7b8da007a4e537e513a1b286a36472905". Rastreador: "udp://tracker.openbittorrent.com:80/announce"
+(N) 2026-12-01T21:56:16 - Adicionado o rastreador ao torrent. Torrent: "4d74ebf7b8da007a4e537e513a1b286a36472905". Rastreador: "udp://zer0day.ch:1337/announce"
+(N) 2026-12-01T21:56:16 - Adicionado o rastreador ao torrent. Torrent: "4d74ebf7b8da007a4e537e513a1b286a36472905". Rastreador: "udp://tracker.btzoo.eu:80/announce"
+(N) 2026-12-01T21:56:16 - Adicionado o rastreador ao torrent. Torrent: "4d74ebf7b8da007a4e537e513a1b286a36472905". Rastreador: "udp://p4p.arenabg.com:1337/announce"
+(N) 2026-12-01T21:56:16 - Adicionado o rastreador ao torrent. Torrent: "4d74ebf7b8da007a4e537e513a1b286a36472905". Rastreador: "udp://tracker.coppersurfer.tk:6969/announce"
+(N) 2026-12-01T21:56:16 - Adicionado o rastreador ao torrent. Torrent: "4d74ebf7b8da007a4e537e513a1b286a36472905". Rastreador: "udp://tracker.trackerfix.com:83/announce"
+(N) 2026-12-01T21:56:16 - Adicionado o rastreador ao torrent. Torrent: "4d74ebf7b8da007a4e537e513a1b286a36472905". Rastreador: "udp://p4p.arenabg.ch:1337"
+(N) 2026-12-01T21:56:16 - Adicionado o rastreador ao torrent. Torrent: "4d74ebf7b8da007a4e537e513a1b286a36472905". Rastreador: "udp://tracker.trackerfix.com:80/announce"
+(N) 2026-12-01T21:56:21 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-01T21:56:24 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-01T21:56:34 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "56cc06f9228884de0e97891d255967c80c91e2d3". Rastreador: "udp://glotorrents.pw:6969/announce"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "56cc06f9228884de0e97891d255967c80c91e2d3". Rastreador: "udp://tracker.internetwarriors.net:1337"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "56cc06f9228884de0e97891d255967c80c91e2d3". Rastreador: "udp://explodie.org:6969/announce"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "56cc06f9228884de0e97891d255967c80c91e2d3". Rastreador: "udp://tracker.leechers-paradise.org:6969/announce"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "56cc06f9228884de0e97891d255967c80c91e2d3". Rastreador: "udp://eddie4.nl:6969/announce"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "56cc06f9228884de0e97891d255967c80c91e2d3". Rastreador: "udp://tracker.opentrackr.org:1337/announce"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "56cc06f9228884de0e97891d255967c80c91e2d3". Rastreador: "udp://torrent.gresille.org:80/announce"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "56cc06f9228884de0e97891d255967c80c91e2d3". Rastreador: "udp://tracker.openbittorrent.com:80/announce"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "56cc06f9228884de0e97891d255967c80c91e2d3". Rastreador: "udp://zer0day.ch:1337/announce"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "56cc06f9228884de0e97891d255967c80c91e2d3". Rastreador: "udp://tracker.btzoo.eu:80/announce"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "56cc06f9228884de0e97891d255967c80c91e2d3". Rastreador: "udp://p4p.arenabg.com:1337/announce"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "56cc06f9228884de0e97891d255967c80c91e2d3". Rastreador: "udp://tracker.coppersurfer.tk:6969/announce"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "56cc06f9228884de0e97891d255967c80c91e2d3". Rastreador: "udp://tracker.trackerfix.com:83/announce"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "56cc06f9228884de0e97891d255967c80c91e2d3". Rastreador: "udp://p4p.arenabg.ch:1337"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "56cc06f9228884de0e97891d255967c80c91e2d3". Rastreador: "udp://tracker.trackerfix.com:80/announce"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "1f3974033c47a5668a2182c09870da5dd6fcca52". Rastreador: "udp://glotorrents.pw:6969/announce"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "1f3974033c47a5668a2182c09870da5dd6fcca52". Rastreador: "udp://tracker.internetwarriors.net:1337"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "1f3974033c47a5668a2182c09870da5dd6fcca52". Rastreador: "udp://explodie.org:6969/announce"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "1f3974033c47a5668a2182c09870da5dd6fcca52". Rastreador: "udp://tracker.leechers-paradise.org:6969/announce"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "1f3974033c47a5668a2182c09870da5dd6fcca52". Rastreador: "udp://eddie4.nl:6969/announce"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "1f3974033c47a5668a2182c09870da5dd6fcca52". Rastreador: "udp://tracker.opentrackr.org:1337/announce"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "1f3974033c47a5668a2182c09870da5dd6fcca52". Rastreador: "udp://torrent.gresille.org:80/announce"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "1f3974033c47a5668a2182c09870da5dd6fcca52". Rastreador: "udp://tracker.openbittorrent.com:80/announce"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "1f3974033c47a5668a2182c09870da5dd6fcca52". Rastreador: "udp://zer0day.ch:1337/announce"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "1f3974033c47a5668a2182c09870da5dd6fcca52". Rastreador: "udp://tracker.btzoo.eu:80/announce"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "1f3974033c47a5668a2182c09870da5dd6fcca52". Rastreador: "udp://p4p.arenabg.com:1337/announce"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "1f3974033c47a5668a2182c09870da5dd6fcca52". Rastreador: "udp://tracker.coppersurfer.tk:6969/announce"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "1f3974033c47a5668a2182c09870da5dd6fcca52". Rastreador: "udp://tracker.trackerfix.com:83/announce"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "1f3974033c47a5668a2182c09870da5dd6fcca52". Rastreador: "udp://p4p.arenabg.ch:1337"
+(N) 2026-12-01T21:56:34 - Adicionado o rastreador ao torrent. Torrent: "1f3974033c47a5668a2182c09870da5dd6fcca52". Rastreador: "udp://tracker.trackerfix.com:80/announce"
+(N) 2026-12-01T21:56:49 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-01T21:57:10 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-01T21:57:32 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-01T21:58:10 - Novo torrent adicionado. Torrent: "d5859dcc293f73a393fdfc000abd7ac10e014a5a"
+(N) 2026-12-01T22:01:37 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-01T22:04:15 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-01T22:05:12 - Novo torrent adicionado. Torrent: "359bef225c7d796c805e36fe372fbeb5cbebeae2"
+(N) 2026-12-01T22:22:27 - Download do torrent concluído. Torrent: "28 Years Later (2025) [720p] [WEBRip] [YTS.MX]"
+(N) 2026-12-01T22:35:32 - Torrent parado. Torrent: "Uma Vida Honesta 2025 WEB-DL 1080p x264 DUAL 5.1"
+(N) 2026-12-01T22:35:37 - Torrent retomado. Torrent: "Uma Vida Honesta 2025 WEB-DL 1080p x264 DUAL 5.1"
+(N) 2026-12-01T22:35:46 - Torrent removido. Torrent: "Uma Vida Honesta 2025 WEB-DL 1080p x264 DUAL 5.1"
+(N) 2026-12-01T22:35:46 - Conteúdo do torrent removido. Torrent: "Uma Vida Honesta 2025 WEB-DL 1080p x264 DUAL 5.1"
+(N) 2026-12-01T22:35:51 - Torrent removido. Torrent: "56cc06f9228884de0e97891d255967c80c91e2d3"
+(N) 2026-12-01T22:35:54 - Torrent removido. Torrent: "4d74ebf7b8da007a4e537e513a1b286a36472905"
+(N) 2026-12-01T22:36:03 - Torrent parado. Torrent: "359bef225c7d796c805e36fe372fbeb5cbebeae2"
+(N) 2026-12-01T23:47:35 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-01T23:48:21 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-01T23:48:27 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-01T23:48:48 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-01T23:51:06 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-01T23:52:47 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(I) 2026-12-02T00:17:53 - Êxito ao escutar no IP. IP: "fe80::8c02:6f43:da35:5c61%17". Porta: "TCP/53453"
+(I) 2026-12-02T00:17:53 - Êxito ao escutar no IP. IP: "fe80::8c02:6f43:da35:5c61%17". Porta: "UDP/53453"
+(I) 2026-12-02T00:17:54 - Êxito ao escutar no IP. IP: "192.168.0.8". Porta: "TCP/53453"
+(I) 2026-12-02T00:17:54 - Êxito ao escutar no IP. IP: "192.168.0.8". Porta: "UDP/53453"
+(I) 2026-12-02T00:17:58 - Êxito ao escutar no IP. IP: "fd00::14cb:6f01:e813:fa7". Porta: "TCP/53453"
+(I) 2026-12-02T00:17:58 - Êxito ao escutar no IP. IP: "fd00::14cb:6f01:e813:fa7". Porta: "UDP/53453"
+(I) 2026-12-02T00:17:58 - Êxito ao escutar no IP. IP: "fd00::686f:e517:a344:a992". Porta: "TCP/53453"
+(I) 2026-12-02T00:17:58 - Êxito ao escutar no IP. IP: "fd00::686f:e517:a344:a992". Porta: "UDP/53453"
+(N) 2026-12-02T06:42:09 - Detectado evento de despertar do sistema. Reanunciando a todos os rastreadores...
+(I) 2026-12-02T06:42:12 - Êxito ao escutar no IP. IP: "fd00::5894:b9:e5f8:b615". Porta: "TCP/53453"
+(I) 2026-12-02T06:42:12 - Êxito ao escutar no IP. IP: "fd00::5894:b9:e5f8:b615". Porta: "UDP/53453"
+(I) 2026-12-02T06:42:12 - Êxito ao escutar no IP. IP: "fd00::cad:5d75:f8ec:8862". Porta: "TCP/53453"
+(I) 2026-12-02T06:42:12 - Êxito ao escutar no IP. IP: "fd00::cad:5d75:f8ec:8862". Porta: "UDP/53453"
+(I) 2026-12-02T06:42:12 - Êxito ao escutar no IP. IP: "fe80::dc69:3c92:b124:5a44%10". Porta: "TCP/53453"
+(I) 2026-12-02T06:42:12 - Êxito ao escutar no IP. IP: "fe80::dc69:3c92:b124:5a44%10". Porta: "UDP/53453"
+(I) 2026-12-02T06:42:13 - Êxito ao escutar no IP. IP: "fd00::14cb:6f01:e813:fa7". Porta: "TCP/53453"
+(I) 2026-12-02T06:42:13 - Êxito ao escutar no IP. IP: "fd00::14cb:6f01:e813:fa7". Porta: "UDP/53453"
+(I) 2026-12-02T06:42:13 - Êxito ao escutar no IP. IP: "fd00::75bc:d178:f4d:3bc". Porta: "TCP/53453"
+(I) 2026-12-02T06:42:13 - Êxito ao escutar no IP. IP: "fd00::75bc:d178:f4d:3bc". Porta: "UDP/53453"
+(I) 2026-12-02T06:42:13 - Êxito ao escutar no IP. IP: "fe80::8c02:6f43:da35:5c61%17". Porta: "TCP/53453"
+(I) 2026-12-02T06:42:13 - Êxito ao escutar no IP. IP: "fe80::8c02:6f43:da35:5c61%17". Porta: "UDP/53453"
+(I) 2026-12-02T06:42:15 - Êxito ao escutar no IP. IP: "192.168.0.5". Porta: "TCP/53453"
+(I) 2026-12-02T06:42:15 - Êxito ao escutar no IP. IP: "192.168.0.5". Porta: "UDP/53453"
+(I) 2026-12-02T06:42:15 - Port forwarding succeeded. Protocol: UPnP. External port: 49068. Message: "successfully mapped port using UPnP. external port: TCP/49068"
+(I) 2026-12-02T06:42:15 - Port forwarding succeeded. Protocol: UPnP. External port: 48648. Message: "successfully mapped port using UPnP. external port: TCP/48648"
+(I) 2026-12-02T06:42:15 - Port forwarding succeeded. Protocol: UPnP. External port: 41059. Message: "successfully mapped port using UPnP. external port: UDP/41059"
+(N) 2026-12-02T06:42:15 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(I) 2026-12-02T06:42:15 - Port forwarding succeeded. Protocol: UPnP. External port: 45864. Message: "successfully mapped port using UPnP. external port: UDP/45864"
+(I) 2026-12-02T06:42:16 - Detectado IP externo. IP: "138.122.248.162"
+(I) 2026-12-02T06:42:18 - Êxito ao escutar no IP. IP: "192.168.0.8". Porta: "TCP/53453"
+(I) 2026-12-02T06:42:18 - Êxito ao escutar no IP. IP: "192.168.0.8". Porta: "UDP/53453"
+(I) 2026-12-02T06:42:18 - Êxito ao escutar no IP. IP: "192.168.0.5". Porta: "TCP/53453"
+(I) 2026-12-02T06:42:18 - Êxito ao escutar no IP. IP: "192.168.0.5". Porta: "UDP/53453"
+(W) 2026-12-02T06:42:18 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: unknown UPnP error (-1)"
+(I) 2026-12-02T06:42:18 - Port forwarding succeeded. Protocol: UPnP. External port: 44305. Message: "successfully mapped port using UPnP. external port: TCP/44305"
+(I) 2026-12-02T06:42:18 - Detectado IP externo. IP: "138.122.248.162"
+(W) 2026-12-02T06:42:18 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: unknown UPnP error (-1)"
+(W) 2026-12-02T06:42:18 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: unknown UPnP error (-1)"
+(I) 2026-12-02T06:42:18 - Port forwarding succeeded. Protocol: UPnP. External port: 47488. Message: "successfully mapped port using UPnP. external port: UDP/47488"
+(I) 2026-12-02T06:42:18 - Port forwarding succeeded. Protocol: UPnP. External port: 49277. Message: "successfully mapped port using UPnP. external port: TCP/49277"
+(W) 2026-12-02T06:42:18 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: unknown UPnP error (-1)"
+(I) 2026-12-02T06:42:18 - Port forwarding succeeded. Protocol: UPnP. External port: 48799. Message: "successfully mapped port using UPnP. external port: UDP/48799"
+(I) 2026-12-02T06:42:18 - Port forwarding succeeded. Protocol: UPnP. External port: 47145. Message: "successfully mapped port using UPnP. external port: TCP/47145"
+(I) 2026-12-02T06:42:18 - Port forwarding succeeded. Protocol: UPnP. External port: 46074. Message: "successfully mapped port using UPnP. external port: UDP/46074"
+(I) 2026-12-02T06:42:19 - Port forwarding succeeded. Protocol: UPnP. External port: 47695. Message: "successfully mapped port using UPnP. external port: TCP/47695"
+(I) 2026-12-02T06:42:19 - Port forwarding succeeded. Protocol: UPnP. External port: 47833. Message: "successfully mapped port using UPnP. external port: UDP/47833"
+(I) 2026-12-02T06:42:24 - Êxito ao escutar no IP. IP: "172.21.43.224". Porta: "TCP/53453"
+(I) 2026-12-02T06:42:24 - Êxito ao escutar no IP. IP: "172.21.43.224". Porta: "UDP/53453"
+(W) 2026-12-02T06:42:48 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: -1 (unknown HTTP error)"
+(W) 2026-12-02T06:42:48 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: -1 (unknown HTTP error)"
+(W) 2026-12-02T06:42:48 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: -1 (unknown HTTP error)"
+(W) 2026-12-02T06:42:48 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: -1 (unknown HTTP error)"
+(I) 2026-12-02T06:43:16 - Detectado IP externo. IP: "152.233.1.225"
+(N) 2026-12-02T07:12:44 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T07:15:35 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T07:18:34 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T07:19:13 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T07:19:43 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T07:27:39 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T07:32:32 - Novo torrent adicionado. Torrent: "What If s01E01 1080p WEB-DL DUAL 5.1"
+(N) 2026-12-02T07:40:11 - Novo torrent adicionado. Torrent: "O.Fim.da.Rua.2026.1080p.WEB-DL.x264.DUAL.5.1"
+(N) 2026-12-02T07:41:10 - Novo torrent adicionado. Torrent: "O.Instituto.S02E02.WEB-DL.1080p.x264.DUAL.5.1-STARCKFILMES"
+(N) 2026-12-02T07:43:19 - Download do torrent concluído. Torrent: "O.Fim.da.Rua.2026.1080p.WEB-DL.x264.DUAL.5.1"
+(N) 2026-12-02T07:44:59 - Download do torrent concluído. Torrent: "O.Instituto.S02E02.WEB-DL.1080p.x264.DUAL.5.1-STARCKFILMES"
+(N) 2026-12-02T08:05:50 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T08:05:53 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T08:06:46 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T08:07:07 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T08:35:09 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(W) 2026-12-02T08:37:50 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: -1 (unknown HTTP error)"
+(W) 2026-12-02T08:37:50 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: -1 (unknown HTTP error)"
+(W) 2026-12-02T08:37:50 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: -1 (unknown HTTP error)"
+(W) 2026-12-02T08:37:50 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: -1 (unknown HTTP error)"
+(I) 2026-12-02T08:37:52 - Êxito ao escutar no IP. IP: "192.168.0.5". Porta: "TCP/53453"
+(I) 2026-12-02T08:37:52 - Êxito ao escutar no IP. IP: "192.168.0.5". Porta: "UDP/53453"
+(I) 2026-12-02T08:37:52 - Êxito ao escutar no IP. IP: "fe80::8c02:6f43:da35:5c61%17". Porta: "TCP/53453"
+(I) 2026-12-02T08:37:52 - Êxito ao escutar no IP. IP: "fe80::8c02:6f43:da35:5c61%17". Porta: "UDP/53453"
+(I) 2026-12-02T08:37:53 - Êxito ao escutar no IP. IP: "fd00::14cb:6f01:e813:fa7". Porta: "TCP/53453"
+(I) 2026-12-02T08:37:53 - Êxito ao escutar no IP. IP: "fd00::14cb:6f01:e813:fa7". Porta: "UDP/53453"
+(I) 2026-12-02T08:37:53 - Êxito ao escutar no IP. IP: "fd00::912d:77c0:baf3:b148". Porta: "TCP/53453"
+(I) 2026-12-02T08:37:53 - Êxito ao escutar no IP. IP: "fd00::912d:77c0:baf3:b148". Porta: "UDP/53453"
+(I) 2026-12-02T08:37:54 - Êxito ao escutar no IP. IP: "192.168.0.8". Porta: "TCP/53453"
+(I) 2026-12-02T08:37:54 - Êxito ao escutar no IP. IP: "192.168.0.8". Porta: "UDP/53453"
+(W) 2026-12-02T08:40:30 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: no router found"
+(W) 2026-12-02T08:40:30 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: no router found"
+(N) 2026-12-02T09:16:31 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T10:02:07 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T10:25:01 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T10:27:04 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T10:31:16 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T10:40:41 - Novo torrent adicionado. Torrent: "Velozes e furiosos 1"
+(N) 2026-12-02T10:46:05 - Detectada uma tentativa de adicionar um torrent duplicado. Fonte: magnet:?xt=urn%3Abtih%3A60f08b1bf9a7dc1c7fc103bc74a5b649c2c75adf&dn=Velozes+e+furiosos+1&tr=udp%3A%2F%2Ftracker.openbittorrent.com%3A80&tr=udp%3A%2F%2Ftracker.publicbt.com%3A80&tr=udp%3A%2F%2Ftracker.istole.it%3A6969&tr=udp%3A%2F%2Fopen.demonii.com%3A1337. Torrent existente: Velozes e furiosos 1. Hash de informação do torrent: 60f08b1bf9a7dc1c7fc103bc74a5b649c2c75adf. Resultado: A mesclagem de rastreadores está desativada
+(N) 2026-12-02T10:46:44 - Torrent parado. Torrent: "28 Years Later (2025) [720p] [WEBRip] [YTS.MX]"
+(N) 2026-12-02T10:46:47 - Torrent retomado. Torrent: "28 Years Later (2025) [720p] [WEBRip] [YTS.MX]"
+(N) 2026-12-02T10:48:12 - Novo torrent adicionado. Torrent: "The.Institute.S02E04.1080p.WEB-DL.DUAL.5.1"
+(N) 2026-12-02T10:52:49 - Download do torrent concluído. Torrent: "The.Institute.S02E04.1080p.WEB-DL.DUAL.5.1"
+(I) 2026-12-02T10:54:45 - Detectado IP externo. IP: "190.14.141.153"
+(I) 2026-12-02T10:55:34 - Detectado IP externo. IP: "138.122.248.162"
+(N) 2026-12-02T10:56:18 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T11:02:51 - Download do torrent concluído. Torrent: "Velozes e furiosos 1"
+(N) 2026-12-02T11:30:40 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T11:36:28 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T11:49:10 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T11:49:45 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T12:18:09 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T12:32:58 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T12:34:36 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T14:01:03 - Novo torrent adicionado. Torrent: "Alien.Earth.S01E01-02.1080p.x264.WEB-DL.DUAL.5.1-SF"
+(N) 2026-12-02T14:09:06 - Novo torrent adicionado. Torrent: "Godzilla.Minus.Zero.2026.1080p.CAMRip.Dublado.mkv"
+(N) 2026-12-02T14:15:55 - Download do torrent concluído. Torrent: "Godzilla.Minus.Zero.2026.1080p.CAMRip.Dublado.mkv"
+(N) 2026-12-02T14:39:14 - Download do torrent concluído. Torrent: "What If s01E01 1080p WEB-DL DUAL 5.1"
+(N) 2026-12-02T14:47:11 - Download do torrent concluído. Torrent: "Alien.Earth.S01E01-02.1080p.x264.WEB-DL.DUAL.5.1-SF"
+(N) 2026-12-02T15:26:57 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:27:32 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:27:54 - Novo torrent adicionado. Torrent: "[ToonsHub] Black Clover: Sword of the Wizard King (2023) (NF Multi-Audio 1080p x264 EAC3) (Czech, German, English, Spanish, European Spanish, French, Hindi, Hungarian, Indonesian, Italian, Japanese, Polish, Portuguese, Thai, Turkish Dubs) [Multi-Subs]"
+(N) 2026-12-02T15:28:14 - Torrent parado. Torrent: "[ToonsHub] Black Clover: Sword of the Wizard King (2023) (NF Multi-Audio 1080p x264 EAC3) (Czech, German, English, Spanish, European Spanish, French, Hindi, Hungarian, Indonesian, Italian, Japanese, Polish, Portuguese, Thai, Turkish Dubs) [Multi-Subs]"
+(N) 2026-12-02T15:28:17 - Torrent removido. Torrent: "[ToonsHub] Black Clover: Sword of the Wizard King (2023) (NF Multi-Audio 1080p x264 EAC3) (Czech, German, English, Spanish, European Spanish, French, Hindi, Hungarian, Indonesian, Italian, Japanese, Polish, Portuguese, Thai, Turkish Dubs) [Multi-Subs]"
+(N) 2026-12-02T15:28:17 - Conteúdo do torrent removido. Torrent: "[ToonsHub] Black Clover: Sword of the Wizard King (2023) (NF Multi-Audio 1080p x264 EAC3) (Czech, German, English, Spanish, European Spanish, French, Hindi, Hungarian, Indonesian, Italian, Japanese, Polish, Portuguese, Thai, Turkish Dubs) [Multi-Subs]"
+(N) 2026-12-02T15:30:00 - Torrent removido. Torrent: "Duna 2021 REPACK 1080p WEB-DL DUAL 5.1"
+(N) 2026-12-02T15:30:00 - Conteúdo do torrent removido. Torrent: "Duna 2021 REPACK 1080p WEB-DL DUAL 5.1"
+(N) 2026-12-02T15:30:06 - Torrent removido. Torrent: "Dungeons.e.Dragons.Honra.Entre.Rebeldes.2023.WEB-DL.1080p.x264.DUAL.5.1-SF"
+(N) 2026-12-02T15:30:06 - Conteúdo do torrent removido. Torrent: "Dungeons.e.Dragons.Honra.Entre.Rebeldes.2023.WEB-DL.1080p.x264.DUAL.5.1-SF"
+(N) 2026-12-02T15:30:08 - Torrent removido. Torrent: "28 Years Later (2025) [720p] [WEBRip] [YTS.MX]"
+(N) 2026-12-02T15:30:08 - Conteúdo do torrent removido. Torrent: "28 Years Later (2025) [720p] [WEBRip] [YTS.MX]"
+(N) 2026-12-02T15:30:14 - Torrent removido. Torrent: "359bef225c7d796c805e36fe372fbeb5cbebeae2"
+(N) 2026-12-02T15:30:20 - Torrent removido. Torrent: "What If s01E01 1080p WEB-DL DUAL 5.1"
+(N) 2026-12-02T15:30:20 - Conteúdo do torrent removido. Torrent: "What If s01E01 1080p WEB-DL DUAL 5.1"
+(N) 2026-12-02T15:30:38 - Torrent removido. Torrent: "O.Instituto.S01E08.1080p.WEB-DL.DUAL.5.1"
+(N) 2026-12-02T15:30:38 - Conteúdo do torrent removido. Torrent: "O.Instituto.S01E08.1080p.WEB-DL.DUAL.5.1"
+(N) 2026-12-02T15:30:40 - Torrent removido. Torrent: "O.Instituto.S01E06.1080p.WEB-DL.DUAL.5.1"
+(N) 2026-12-02T15:30:40 - Conteúdo do torrent removido. Torrent: "O.Instituto.S01E06.1080p.WEB-DL.DUAL.5.1"
+(N) 2026-12-02T15:30:45 - Torrent removido. Torrent: "The.Institute.S01E03.1080p.WEB-DL.DUAL.5.1"
+(N) 2026-12-02T15:30:45 - Conteúdo do torrent removido. Torrent: "The.Institute.S01E03.1080p.WEB-DL.DUAL.5.1"
+(N) 2026-12-02T15:30:49 - Torrent removido. Torrent: "O.Fim.da.Rua.2026.1080p.WEB-DL.x264.DUAL.5.1"
+(N) 2026-12-02T15:30:50 - Conteúdo do torrent removido. Torrent: "O.Fim.da.Rua.2026.1080p.WEB-DL.x264.DUAL.5.1"
+(N) 2026-12-02T15:30:56 - Torrent removido. Torrent: "Godzilla.Minus.Zero.2026.1080p.CAMRip.Dublado.mkv"
+(N) 2026-12-02T15:30:56 - Conteúdo do torrent removido. Torrent: "Godzilla.Minus.Zero.2026.1080p.CAMRip.Dublado.mkv"
+(N) 2026-12-02T15:30:59 - Torrent removido. Torrent: "Duna - Parte Dois 2024 1080p FULL HD WEB-DL DUAL 5.1"
+(N) 2026-12-02T15:30:59 - Conteúdo do torrent removido. Torrent: "Duna - Parte Dois 2024 1080p FULL HD WEB-DL DUAL 5.1"
+(N) 2026-12-02T15:31:04 - Torrent removido. Torrent: "Velozes e furiosos 1"
+(N) 2026-12-02T15:31:05 - Conteúdo do torrent removido. Torrent: "Velozes e furiosos 1"
+(N) 2026-12-02T15:31:06 - Torrent removido. Torrent: "Alien.Earth.S01E01-02.1080p.x264.WEB-DL.DUAL.5.1-SF"
+(N) 2026-12-02T15:31:06 - Conteúdo do torrent removido. Torrent: "Alien.Earth.S01E01-02.1080p.x264.WEB-DL.DUAL.5.1-SF"
+(N) 2026-12-02T15:31:11 - Torrent removido. Torrent: "Outra Mamãe.2026.1080p.WEB-DL.x264.DUAL.5.1"
+(N) 2026-12-02T15:31:11 - Conteúdo do torrent removido. Torrent: "Outra Mamãe.2026.1080p.WEB-DL.x264.DUAL.5.1"
+(N) 2026-12-02T15:34:02 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:37:37 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:40:49 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:45:18 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:46:30 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:47:07 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:47:07 - Novo torrent adicionado. Torrent: "teste-cache"
+(N) 2026-12-02T15:47:12 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:47:17 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:47:17 - Torrent removido. Torrent: "teste-cache"
+(N) 2026-12-02T15:47:25 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:47:25 - Novo torrent adicionado. Torrent: "teste-cache"
+(N) 2026-12-02T15:47:25 - Torrent removido. Torrent: "teste-cache"
+(N) 2026-12-02T15:47:46 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:48:20 - Novo torrent adicionado. Torrent: "10d0db83a74515e693532684d0bb9b1a9ca5de5c"
+(N) 2026-12-02T15:49:19 - Torrent removido. Torrent: "10d0db83a74515e693532684d0bb9b1a9ca5de5c"
+(N) 2026-12-02T15:50:28 - Novo torrent adicionado. Torrent: "343e4836b1a3a3e71b17295235c7876384c721d8"
+(N) 2026-12-02T15:50:55 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:51:01 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:51:12 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:51:37 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:51:46 - Torrent removido. Torrent: "343e4836b1a3a3e71b17295235c7876384c721d8"
+(N) 2026-12-02T15:52:20 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:53:58 - Novo torrent adicionado. Torrent: "A Odisseia.2026.1080p.WEB-DL.x264.DUAL.5.1"
+(N) 2026-12-02T15:54:50 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:54:58 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:55:20 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:55:58 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:56:34 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:56:49 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:57:01 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:57:08 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:57:16 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:57:21 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:57:34 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:57:45 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:57:50 - Download do torrent concluído. Torrent: "A Odisseia.2026.1080p.WEB-DL.x264.DUAL.5.1"
+(N) 2026-12-02T15:58:05 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:58:10 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:58:34 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:58:50 - Torrent removido. Torrent: "A Odisseia.2026.1080p.WEB-DL.x264.DUAL.5.1"
+(N) 2026-12-02T15:59:16 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T15:59:54 - Novo torrent adicionado. Torrent: "Arcane.League.of.Legends.S01E01-02-03.720p.WEB-DL.DUAL.5.1"
+(N) 2026-12-02T16:01:15 - Torrent removido. Torrent: "Arcane.League.of.Legends.S01E01-02-03.720p.WEB-DL.DUAL.5.1"
+(N) 2026-12-02T16:05:57 - Novo torrent adicionado. Torrent: "[yolerejiju]  The Apothecary Diaries Season 2 (S02) (WEBRip 1080p x265 Opus - DDP) [Multi-Audio] | Kusuriya no Hitorigoto"
+(N) 2026-12-02T16:06:16 - Torrent removido. Torrent: "[yolerejiju]  The Apothecary Diaries Season 2 (S02) (WEBRip 1080p x265 Opus - DDP) [Multi-Audio] | Kusuriya no Hitorigoto"
+(N) 2026-12-02T16:06:16 - Conteúdo do torrent removido. Torrent: "[yolerejiju]  The Apothecary Diaries Season 2 (S02) (WEBRip 1080p x265 Opus - DDP) [Multi-Audio] | Kusuriya no Hitorigoto"
+(N) 2026-12-02T16:20:49 - Novo torrent adicionado. Torrent: "f17f033c4029be270883505254bc6868a612c2ab"
+(N) 2026-12-02T16:24:29 - Torrent removido. Torrent: "f17f033c4029be270883505254bc6868a612c2ab"
+(N) 2026-12-02T17:18:50 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T17:20:22 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T17:20:46 - Novo torrent adicionado. Torrent: "10.Dias.de.um.Homem.Curioso.2024.1080p.WEB-DL.DUAL.5.1"
+(N) 2026-12-02T17:20:49 - Novo torrent adicionado. Torrent: "80ba76555683a96bd319acef41dfb9afb1a468fe"
+(N) 2026-12-02T17:29:26 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T17:34:57 - Novo torrent adicionado. Torrent: "100.days.of.deception.s01e01.1080p.web.h264-kbbq[EZTVx.to].mkv[eztvx.to]"
+(N) 2026-12-02T17:36:36 - Torrent removido. Torrent: "100.days.of.deception.s01e01.1080p.web.h264-kbbq[EZTVx.to].mkv[eztvx.to]"
+(N) 2026-12-02T17:38:20 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(N) 2026-12-02T17:39:06 - Novo torrent adicionado. Torrent: "Velozes e furiosos 1"
+(N) 2026-12-02T17:43:30 - Torrent parado. Torrent: "Velozes e furiosos 1"
+(N) 2026-12-02T17:58:57 - Load Qt translation successful. Locale: pt_BR.
+(N) 2026-12-02T17:58:57 - Load qBittorrent translation successful. Locale: pt_BR.
+(N) 2026-12-02T17:58:57 - qBittorrent v5.3.1 iniciado. ID do proceso: 21140
+(N) 2026-12-02T17:58:57 - Usando diretório das configurações: C:\Users\João\AppData\Roaming\qBittorrent
+(N) 2026-12-02T17:58:57 - Tentando escutar na seguinte lista de endereços de IP: "0.0.0.0:53453,[::]:53453"
+(I) 2026-12-02T17:58:57 - ID do par: "-qB5310-"
+(I) 2026-12-02T17:58:57 - Agente do Usuário HTTP: "qBittorrent/5.3.1"
+(I) 2026-12-02T17:58:57 - Suporte a Tabela do Hash Distribuído (DHT): LIGADO
+(I) 2026-12-02T17:58:57 - Suporte a Descoberta de Pares locais: LIGADO
+(I) 2026-12-02T17:58:57 - Suporte para Troca de Pares (PeX): LIGADO
+(I) 2026-12-02T17:58:57 - Modo anônimo: DESLIGADO
+(I) 2026-12-02T17:58:57 - Suporte a criptografia: LIGADO
+(I) 2026-12-02T17:58:57 - Suporte UPnP/NAT-PMP: LIGADO
+(I) 2026-12-02T17:58:57 - Êxito ao escutar no IP. IP: "127.0.0.1". Porta: "TCP/53453"
+(I) 2026-12-02T17:58:57 - Êxito ao escutar no IP. IP: "127.0.0.1". Porta: "UDP/53453"
+(I) 2026-12-02T17:58:57 - Êxito ao escutar no IP. IP: "fd00::5894:b9:e5f8:b615". Porta: "TCP/53453"
+(I) 2026-12-02T17:58:57 - Êxito ao escutar no IP. IP: "fd00::5894:b9:e5f8:b615". Porta: "UDP/53453"
+(I) 2026-12-02T17:58:57 - Êxito ao escutar no IP. IP: "fd00::c189:e151:87d4:4238". Porta: "TCP/53453"
+(I) 2026-12-02T17:58:57 - Êxito ao escutar no IP. IP: "fd00::c189:e151:87d4:4238". Porta: "UDP/53453"
+(I) 2026-12-02T17:58:57 - Êxito ao escutar no IP. IP: "fe80::dc69:3c92:b124:5a44%10". Porta: "TCP/53453"
+(I) 2026-12-02T17:58:57 - Êxito ao escutar no IP. IP: "fe80::dc69:3c92:b124:5a44%10". Porta: "UDP/53453"
+(I) 2026-12-02T17:58:57 - Êxito ao escutar no IP. IP: "::1". Porta: "TCP/53453"
+(I) 2026-12-02T17:58:57 - Êxito ao escutar no IP. IP: "::1". Porta: "UDP/53453"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "Starfield (2023)"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "KINGDOM HEARTS HD 1.5 2B 2.5 ReMIX 28Network Fix 2B MULTi629 - 5BDODI Repack5D"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "The Blood of Dawnwalker (2026)"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "www.UIndex.org    -    Resident.Evil.2026.1080p.TELESYNC.MULTi.x264-DKS"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "Verity.2026.1080p.CAMRip.Legendado.mkv"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "O.Instituto.S01E07.1080p.WEB-DL.DUAL.5.1"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "The.Institute.S01E01-02.1080p.WEB-DL.DUAL.5.1"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "O.Instituto.S01E05.1080p.WEB-DL.DUAL.5.1"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "The.Institute.S01E04.1080p.WEB-DL.DUAL.5.1"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "Verity_2026_Dub"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "The Legend of Zelda Tears of the Kingdom [NSP]"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "Solo.Leveling.S02.2025.COMPLETA.1080p.x264.WEB-DL.DUAL-SF"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "Vingadores - Era de Ultron (2015) 1080p 5.1 Dublado - Alan_680"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "TLoZ OoT - PC Remake [Steam Verde].zip"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "The Legend of Zelda - Ocarina of Time [FitGirl Switch 2 Repack]"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "GTA6.Xbox.v1.0.2.1-CYBERLEEK"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "Michael 2026 WEB-DL 1080p x264 DUAL 5.1"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "10.Dias.de.um.Homem.Curioso.2024.1080p.WEB-DL.DUAL.5.1"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "80ba76555683a96bd319acef41dfb9afb1a468fe"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "Velozes e furiosos 1"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "O.Instituto.S02E02.WEB-DL.1080p.x264.DUAL.5.1-STARCKFILMES"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "early_xmas"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "The Legend of Zelda Ocarina of Time"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "O Instituto S02E01 WEB-DL 1080p x264 DUAL 5.1"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "The.Institute.S02E04.1080p.WEB-DL.DUAL.5.1"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "Maçã Podre 2026 WEB-DL 1080p x264 DUAL 5.1"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "God of War III Remastered by Igruha"
+(N) 2026-12-02T17:58:57 - Torrent restaurado. Torrent: "Coleção.Jogos.Vorazes.2012-2023.WEB-DL.1080p.x264.DUAL.2.0-SF"
+(I) 2026-12-02T17:58:57 - Banco de dados da geo-localização dos IPs carregado. Tipo: DBIP-Country-Lite. Data do build: Mon Nov 30 23:37:53 2026.
+(N) 2026-12-02T17:58:57 - Utilizando a interface web incluída.
+(N) 2026-12-02T17:58:57 - A tradução da interface web para o idioma selecionado (pt_BR) foi carregada com sucesso.
+(N) 2026-12-02T17:58:57 - WebUI: Escutando agora no IP: *, porta: 8080
+(W) 2026-12-02T17:58:57 - Não pôde baixar o banco de dados da geo-localização dos IPs. Motivo: O nome do servidor remoto não foi encontrado (nome do servidor inválido)
+(W) 2026-12-02T17:58:57 - Falha ao baixar informações de atualização do programa. URL: "https://www.qbittorrent.org/versions.json". Erro: "O nome do servidor remoto não foi encontrado (nome do servidor inválido)"
+(W) 2026-12-02T17:58:57 - Falha ao baixar informações de atualização do programa. URL: "https://qbittorrent.github.io/qBittorrent-website/versions.json". Erro: "O nome do servidor remoto não foi encontrado (nome do servidor inválido)"
+(W) 2026-12-02T17:58:57 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "KINGDOM HEARTS HD 1.5 2B 2.5 ReMIX 28Network Fix 2B MULTi629 - 5BDODI Repack5D". Motivo: "Kingdom Hearts HD ReMIX - [DODI Repack] fast resume rejected. file_stat(D:\Kingdom Hearts HD ReMIX - [DODI Repack]\data2.doi): mismatching file size"
+(W) 2026-12-02T17:58:57 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "www.UIndex.org    -    Resident.Evil.2026.1080p.TELESYNC.MULTi.x264-DKS". Motivo: "www.UIndex.org    -    Resident.Evil.2026.1080p.TELESYNC.MULTi.x264-DKS fast resume rejected. file_stat(C:\Users\João\Downloads\www.UIndex.org    -    Resident.Evil.2026.1080p.TELESYNC.MULTi.x264-DKS\Resident.Evil.2026.1080p.TELESYNC.MULTi.x264-DKS.mkv): mismatching file size"
+(W) 2026-12-02T17:58:57 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "Verity_2026_Dub". Motivo: "Verity_2026_Dub fast resume rejected. file_stat(C:\Users\João\Videos\Verity_2026_Dub\WWW.XFILME.ORG.url): mismatching file size"
+(W) 2026-12-02T17:58:57 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "O.Instituto.S01E07.1080p.WEB-DL.DUAL.5.1". Motivo: "O.Instituto.S01E07.1080p.WEB-DL.DUAL.5.1 fast resume rejected. file_stat(C:\Users\João\Videos\O.Instituto.S01E07.1080p.WEB-DL.DUAL.5.1\O.Instituto.S01E07.1080p.WEB-DL.DUAL.5.1.mkv): mismatching file size"
+(W) 2026-12-02T17:58:57 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "The.Institute.S01E04.1080p.WEB-DL.DUAL.5.1". Motivo: "The.Institute.S01E04.1080p.WEB-DL.DUAL.5.1 fast resume rejected. file_stat(C:\Users\João\Videos\The.Institute.S01E04.1080p.WEB-DL.DUAL.5.1\The.Institute.S01E04.1080p.WEB-DL.DUAL.5.1.mkv): mismatching file size"
+(W) 2026-12-02T17:58:57 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "O.Instituto.S01E05.1080p.WEB-DL.DUAL.5.1". Motivo: "O.Instituto.S01E05.1080p.WEB-DL.DUAL.5.1 fast resume rejected. file_stat(C:\Users\João\Videos\O.Instituto.S01E05.1080p.WEB-DL.DUAL.5.1\O.Instituto.S01E05.1080p.WEB-DL.DUAL.5.1.mkv): mismatching file size"
+(W) 2026-12-02T17:58:57 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "TLoZ OoT - PC Remake [Steam Verde].zip". Motivo: "TLoZ OoT - PC Remake [Steam Verde].zip fast resume rejected. file_stat(C:\Users\João\Downloads\TLoZ OoT - PC Remake [Steam Verde].zip): mismatching file size"
+(W) 2026-12-02T17:58:57 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "Vingadores - Era de Ultron (2015) 1080p 5.1 Dublado - Alan_680". Motivo: "Vingadores - Era de Ultron (2015) 1080p 5.1 Dublado - Alan_680 fast resume rejected. file_stat(C:\Users\João\Videos\Vingadores - Era de Ultron (2015) 1080p 5.1 Dublado - Alan_680\Blu_Ray.jpg): mismatching file size"
+(W) 2026-12-02T17:58:57 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "The Legend of Zelda Tears of the Kingdom [NSP]". Motivo: "The Legend of Zelda Tears of the Kingdom [NSP] fast resume rejected. file_stat(C:\Users\João\Downloads\The Legend of Zelda Tears of the Kingdom [NSP]\The Legend of Zelda Tears of the Kingdom [0100F2C0115B6000][v0].nsp): mismatching file size"
+(W) 2026-12-02T17:58:57 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "The.Institute.S01E01-02.1080p.WEB-DL.DUAL.5.1". Motivo: "The.Institute.S01E01-02.1080p.WEB-DL.DUAL.5.1 fast resume rejected. file_stat(C:\Users\João\Videos\The.Institute.S01E01-02.1080p.WEB-DL.DUAL.5.1\The.Institute.S01E02.1080p.WEB-DL.DUAL.5.1.mkv): mismatching file size"
+(W) 2026-12-02T17:58:57 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "The Legend of Zelda - Ocarina of Time [FitGirl Switch 2 Repack]". Motivo: "The Legend of Zelda - Ocarina of Time [FitGirl Switch 2 Repack] fast resume rejected. file_stat(C:\Users\João\Downloads\The Legend of Zelda - Ocarina of Time [FitGirl Switch 2 Repack]\fg-01.bin): mismatching file size"
+(W) 2026-12-02T17:58:57 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "Solo.Leveling.S02.2025.COMPLETA.1080p.x264.WEB-DL.DUAL-SF". Motivo: "Solo.Leveling.S02.2025.COMPLETA.1080p.x264.WEB-DL.DUAL-SF fast resume rejected. file_stat(C:\Users\João\Videos\Solo.Leveling.S02.2025.COMPLETA.1080p.x264.WEB-DL.DUAL-SF\Solo.Leveling.S02E13.1080p.x264.WEB-DL.DUAL-SF.mkv): mismatching file size"
+(W) 2026-12-02T17:58:57 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "Michael 2026 WEB-DL 1080p x264 DUAL 5.1". Motivo: "Michael 2026 WEB-DL 1080p x264 DUAL 5.1 fast resume rejected. file_stat(C:\Users\João\Downloads\Michael 2026 WEB-DL 1080p x264 DUAL 5.1\Michael 2026 WEB-DL 1080p x264 DUAL 5.1.mkv): mismatching file size"
+(W) 2026-12-02T17:58:57 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "The Blood of Dawnwalker (2026)". Motivo: "The Blood of Dawnwalker (2026) fast resume rejected. file_stat(D:\The Blood of Dawnwalker (2026)\The Blood of Dawnwalker\Dawnwalker\Content\Paks\Dawnwalker-Windows.ucas): mismatching file size"
+(W) 2026-12-02T17:58:57 - Falha ao restaurar o torrent. Os arquivos provavelmente foram movidos ou o armazenamento não está acessível. Torrent: "Starfield (2023)". Motivo: "Starfield (2023) fast resume rejected. file_stat(D:\Starfield (2023)\Language Packs\German\Data\ShatteredSpace - Voices_de.ba2): mismatching file size"
+(I) 2026-12-02T17:58:58 - Êxito ao escutar no IP. IP: "192.168.0.8". Porta: "TCP/53453"
+(I) 2026-12-02T17:58:58 - Êxito ao escutar no IP. IP: "192.168.0.8". Porta: "UDP/53453"
+(I) 2026-12-02T17:58:58 - Port forwarding succeeded. Protocol: UPnP. External port: 53453. Message: "successfully mapped port using UPnP. external port: TCP/53453"
+(I) 2026-12-02T17:58:58 - Port forwarding succeeded. Protocol: UPnP. External port: 53453. Message: "successfully mapped port using UPnP. external port: UDP/53453"
+(I) 2026-12-02T17:59:02 - Êxito ao escutar no IP. IP: "fd00::14cb:6f01:e813:fa7". Porta: "TCP/53453"
+(I) 2026-12-02T17:59:02 - Êxito ao escutar no IP. IP: "fd00::14cb:6f01:e813:fa7". Porta: "UDP/53453"
+(I) 2026-12-02T17:59:02 - Êxito ao escutar no IP. IP: "fd00::e169:a8db:c075:c8c". Porta: "TCP/53453"
+(I) 2026-12-02T17:59:02 - Êxito ao escutar no IP. IP: "fd00::e169:a8db:c075:c8c". Porta: "UDP/53453"
+(I) 2026-12-02T17:59:02 - Êxito ao escutar no IP. IP: "fe80::8c02:6f43:da35:5c61%17". Porta: "TCP/53453"
+(I) 2026-12-02T17:59:02 - Êxito ao escutar no IP. IP: "fe80::8c02:6f43:da35:5c61%17". Porta: "UDP/53453"
+(N) 2026-12-02T17:59:03 - Sucesso do login no WebAPI. IP: ::ffff:127.0.0.1
+(I) 2026-12-02T17:59:03 - Êxito ao escutar no IP. IP: "192.168.0.4". Porta: "TCP/53453"
+(I) 2026-12-02T17:59:03 - Êxito ao escutar no IP. IP: "192.168.0.4". Porta: "UDP/53453"
+(I) 2026-12-02T17:59:03 - Port forwarding succeeded. Protocol: UPnP. External port: 53453. Message: "successfully mapped port using UPnP. external port: TCP/53453"
+(I) 2026-12-02T17:59:03 - Port forwarding succeeded. Protocol: UPnP. External port: 53453. Message: "successfully mapped port using UPnP. external port: UDP/53453"
+(N) 2026-12-02T17:59:03 - Torrent removido. Torrent: "Velozes e furiosos 1"
+(I) 2026-12-02T17:59:08 - Port forwarding succeeded. Protocol: UPnP. External port: 53453. Message: "successfully mapped port using UPnP. external port: TCP/53453"
+(I) 2026-12-02T17:59:08 - Port forwarding succeeded. Protocol: UPnP. External port: 53453. Message: "successfully mapped port using UPnP. external port: UDP/53453"
+(W) 2026-12-02T17:59:19 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: -1 (unknown HTTP error)"
+(W) 2026-12-02T17:59:19 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: -1 (unknown HTTP error)"
+(W) 2026-12-02T17:59:19 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: -1 (unknown HTTP error)"
+(W) 2026-12-02T17:59:19 - Port forwarding failed. Protocol: UPnP. Message: "could not map port using UPnP: -1 (unknown HTTP error)"
+(I) 2026-12-02T17:59:26 - Êxito ao escutar no IP. IP: "192.168.0.4". Porta: "TCP/53453"
+(I) 2026-12-02T17:59:26 - Êxito ao escutar no IP. IP: "192.168.0.4". Porta: "UDP/53453"
+(I) 2026-12-02T17:59:26 - Êxito ao escutar no IP. IP: "fe80::8c02:6f43:da35:5c61%17". Porta: "TCP/53453"
+(I) 2026-12-02T17:59:26 - Êxito ao escutar no IP. IP: "fe80::8c02:6f43:da35:5c61%17". Porta: "UDP/53453"
+(I) 2026-12-02T17:59:26 - Port forwarding succeeded. Protocol: UPnP. External port: 53453. Message: "successfully mapped port using UPnP. external port: TCP/53453"
+(I) 2026-12-02T17:59:26 - Port forwarding succeeded. Protocol: UPnP. External port: 41951. Message: "successfully mapped port using UPnP. external port: TCP/41951"
+(I) 2026-12-02T17:59:26 - Port forwarding succeeded. Protocol: UPnP. External port: 53453. Message: "successfully mapped port using UPnP. external port: UDP/53453"

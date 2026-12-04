@@ -9,9 +9,11 @@ INDEX=ROOT/'filmeflix_teste.json'
 def dados():return json.loads(INDEX.read_text(encoding='utf8')) if INDEX.exists() else None
 
 def titulos():
- with catalogo.db() as c:rows=c.execute('SELECT pagina,nome,imagem,tipo FROM titulos ORDER BY pagina').fetchall()
- if not rows:
-  d=dados();rows=[(d['pagina'],d['nome'],d['imagem'],'tv')] if d else []
+ with catalogo.db() as c:
+  rows=c.execute("SELECT t.pagina,t.nome,t.imagem,t.tipo FROM titulos t WHERE t.tipo='movie' OR EXISTS (SELECT 1 FROM episodios e WHERE e.pagina=t.pagina) ORDER BY t.pagina").fetchall()
+  tem_catalogo=bool(c.execute('SELECT 1 FROM titulos LIMIT 1').fetchone())
+ if not rows and not tem_catalogo:
+  d=dados();rows=[(d['pagina'],d['nome'],d['imagem'],'tv')] if d and d.get('episodios') else []
  return [{'id':'filmeflix-titulo:'+hashlib.sha256(page.encode()).hexdigest(),'nome':nome,'idioma':'','qualidade':'','formato':'','episodio':'','tamanho':'','pagina':page,'fonte':'FilmeFlix','imagem':image,'versao':'','hash':'','link':'','direto':True,'filmeflix_titulo':True,'tipo':tipo,'generos':[],'genero_ids':[]} for page,nome,image,tipo in rows]
 
 def titulo():
@@ -74,7 +76,10 @@ def tarefa(item,base,stop,shared):
   work.mkdir(parents=True,exist_ok=True);out.parent.mkdir(parents=True,exist_ok=True)
   if out.exists():raise ValueError('Arquivo de destino já existe.')
   tmp=work/'filmeflix.mp4'
-  cmd=['ffmpeg','-nostdin','-y','-v','error','-headers','User-Agent: Mozilla/5.0\r\nReferer: '+stream['referer']+'\r\nOrigin: https://vidmoly.org\r\n','-i',u,'-c','copy','-movflags','+faststart','-progress','pipe:1',str(tmp)]
+  cmd=['ffmpeg','-nostdin','-y','-v','error','-headers','User-Agent: Mozilla/5.0\r\nReferer: '+stream['referer']+'\r\nOrigin: https://vidmoly.org\r\n','-i',u,'-c','copy']
+  if item.get('stream_experimental'):
+   cmd+=['-f','hls','-hls_time','6','-hls_list_size','0','-hls_playlist_type','event','-hls_flags','temp_file','-hls_segment_filename',str(work/'%06d.ts'),'-progress','pipe:1',str(work/'local.m3u8')]
+  else:cmd+=['-movflags','+faststart','-progress','pipe:1',str(tmp)]
   proc=subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,creationflags=0x08000000 if os.name=='nt' else 0)
   while True:
    if stop.is_set():proc.terminate();proc.wait(timeout=10);raise InterruptedError()
@@ -85,6 +90,13 @@ def tarefa(item,base,stop,shared):
     except ValueError:pass
   if proc.returncode:raise RuntimeError('Falha ao baixar a transmissão.')
   if stop.is_set():raise InterruptedError()
+  if item.get('stream_experimental'):
+   cmd=['ffmpeg','-nostdin','-y','-v','error','-allowed_extensions','ALL','-protocol_whitelist','file,crypto,data','-i',str(work/'local.m3u8'),'-c','copy','-movflags','+faststart',str(tmp)]
+   proc=subprocess.Popen(cmd,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=0x08000000 if os.name=='nt' else 0)
+   while proc.poll() is None:
+    if stop.wait(.5):proc.terminate();proc.wait(timeout=10);raise InterruptedError()
+   if proc.returncode:raise RuntimeError('Falha ao preparar o arquivo final.')
+   if stop.is_set():raise InterruptedError()
   partial=out.with_suffix('.mp4.part');shutil.copyfile(tmp,partial)
   if out.exists():partial.unlink();raise ValueError('Arquivo de destino já existe.')
   os.rename(partial,out);shared.salvar(h,'complete',1)

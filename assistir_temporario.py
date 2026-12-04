@@ -44,7 +44,7 @@ def torrents():return json.loads(qbit('torrents/info'))
 
 def com_hash(h):return next((t for t in torrents() if t.get('hash','').lower()==h),None)
 
-def iniciar(item):
+def iniciar(item, experimental=False):
  if not item or item.get('animefire_titulo'):raise ValueError('Escolha um episódio ou uma fonte para assistir.')
  original=item['hash']
  if not re.fullmatch('[0-9a-f]{40}',original or ''):raise ValueError('Esta fonte ainda não permite identificar o torrent para assistir em cache.')
@@ -53,7 +53,7 @@ def iniciar(item):
   with closing(db()) as c:rows=c.execute('SELECT dados FROM sessoes').fetchall()
   if any(json.loads(r[0]).get('original')==original for r in rows):raise ValueError('Este título já está aberto em outra sessão temporária.')
   sid=secrets.token_hex(16);folder=pasta(sid);folder.mkdir(parents=True,exist_ok=False)
-  s={'id':sid,'item':item,'original':original,'direto':bool(item.get('direto')),'proprio':False,'criado':time.time()}
+  s={'id':sid,'item':item,'original':original,'direto':bool(item.get('direto')),'proprio':False,'criado':time.time(),'experimental':bool(experimental)}
   gravar(s)
   try:
    if s['direto']:
@@ -62,15 +62,20 @@ def iniciar(item):
      s['existente']=True
     else:
      s['proprio']=True;s['temp_hash']=hashlib.sha1(('sessao:'+sid).encode()).hexdigest()
-     temp=dict(item,hash=s['temp_hash']);gravar(s)
+     temp=dict(item,hash=s['temp_hash'],stream_experimental=bool(experimental));gravar(s)
      anime.iniciar(temp,str(folder))
    else:
     existing=com_hash(original)
     if existing:
      s['existente']=True
+     if experimental and existing.get('progress',0)<1 and not existing.get('seq_dl',False):
+      s['restaurar_sequencial']=True;gravar(s)
+      qbit('torrents/toggleSequentialDownload',{'hashes':original})
     else:
      s['proprio']=True;s['tag']='assistir_temp_'+sid;gravar(s)
-     response=qbit('torrents/add',{'urls':CTX['corrigir'](item['link']),'savepath':str(folder),'autoTMM':'false','tags':s['tag']})
+     params={'urls':CTX['corrigir'](item['link']),'savepath':str(folder),'autoTMM':'false','tags':s['tag']}
+     if experimental:params.update(sequentialDownload='true',firstLastPiecePrio='true')
+     response=qbit('torrents/add',params)
      if response.strip()!='Ok.':
       try:result=json.loads(response)
       except (TypeError,ValueError):result={}
@@ -90,7 +95,7 @@ def remap_direct(v,item):
  old=v['id'];vid=hashlib.sha256(('animefire\n'+item['hash']).encode()).hexdigest()
  with player.LOCK:
   info=player.VIDEOS.get(old)
-  if info:player.VIDEOS[vid]=dict(info,titulo=item['nome'],pagina=item['pagina'],fonte=item['fonte'],imagem=item['imagem'],episodio=item['episodio'],arquivo=v['arquivo'])
+  if info:player.VIDEOS[vid]=dict(info,titulo=item['nome'],pagina=item['pagina'],fonte=item['fonte'],imagem=item['imagem'],episodio=item['episodio'],arquivo=v['arquivo'],history_hash=item['hash'])
  v.update({'id':vid,'historico':hist(vid),'temporario':True});return v
 
 def estimativa_direta(sid, progresso, estado):
@@ -127,8 +132,12 @@ def status(sid):
   if state.get('state')=='error':return {'estado':'erro','mensagem':state.get('erro') or 'Falha no download.'}
   if state.get('state')=='complete' and not op:return {'estado':'erro','mensagem':'Arquivo concluído não encontrado.'}
   progresso=state.get('progress',0)
+  if s.get('experimental') and not op:
+   preview_item=dict(item if s.get('existente') else temp,history_hash=item['hash'])
+   op=anime.previews([preview_item],player)
   eta=estimativa_direta(sid,progresso,state.get('state')) if not op else None
-  return {'estado':'pronto' if op else 'preparando','progresso':progresso,'tempo_restante_segundos':eta,'videos':[remap_direct(v,item) for v in op]}
+  mensagem='Preparando uma reserva de 90 segundos para o streaming.' if s.get('experimental') and not op else ''
+  return {'estado':'pronto' if op else 'preparando','progresso':progresso,'mensagem':mensagem,'tempo_restante_segundos':eta,'videos':[remap_direct(v,item) for v in op]}
  t=com_hash(s['original'])
  if not t:return {'estado':'preparando','progresso':0,'videos':[]}
  if t.get('state','').lower() in ('error','missingfiles'):return {'estado':'erro','mensagem':'O torrent não pôde ser baixado.'}
@@ -144,6 +153,11 @@ def status(sid):
   mensagem='Vídeo pronto.'
  else:
   op=[]
+  if s.get('experimental'):
+   op=CTX['streams'](t,item,True)
+   if not op and torrent_hls.erro(s['original']):
+    mensagem='Este formato não iniciou o streaming; aguardando o download completo.'
+   else:mensagem='Streaming experimental: preparando uma reserva de 90 segundos.'
   if 'meta' in estado_torrent:
    mensagem='Buscando informações do torrent; '+str(fontes)+' fonte(s) conectada(s).'
   elif not fontes and not t.get('num_leechs',0):
@@ -152,7 +166,7 @@ def status(sid):
    mensagem='Aguardando o envio das fontes conectadas.'
   else:
    velocidade=(t.get('dlspeed',0) or 0)/1048576
-   mensagem='Baixando: %.1f MB/s · %d fonte(s) conectada(s). A reprodução começa após 100%%.'%(velocidade,fontes)
+   mensagem='Baixando: %.1f MB/s · %d fonte(s) conectada(s). %s'%(velocidade,fontes,'Preparando reserva de 90 segundos.' if s.get('experimental') else 'A reprodução começa após 100%.')
 
  eta=t.get('eta')
  if op or progresso>=1 or not t.get('dlspeed') or not isinstance(eta,(int,float)) or not 0<eta<8640000:eta=None
@@ -181,6 +195,9 @@ def limpar(s):
   sid=s['id'];folder=pasta(sid)
   if not s.get('direto'):CTX['aguardar_extracao'](s['original'])
   if not s.get('direto'):CTX['stop_hls'](s['original'])
+  if s.get('existente') and s.get('restaurar_sequencial'):
+   t=com_hash(s['original'])
+   if t and t.get('seq_dl',False):qbit('torrents/toggleSequentialDownload',{'hashes':s['original']})
   if s.get('proprio') and s.get('direto'):
    temp=dict(s['item'],hash=s['temp_hash'])
    with anime.LOCK:stop=anime.RUNNING.get(s['temp_hash'])

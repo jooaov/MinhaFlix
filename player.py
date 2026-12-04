@@ -148,5 +148,5 @@ def progresso(vid,posicao,duracao):
         c.execute('INSERT OR REPLACE INTO historico VALUES (?,?,?,?)',(vid,p,d,time.time()))
         with LOCK:info=VIDEOS.get(vid,{}).copy()
         if info.get('pagina'):
-            c.execute('INSERT OR REPLACE INTO historico_contexto VALUES (?,?,?,?,?,?,?,?)',(vid,info.get('titulo',''),info['pagina'],info.get('fonte',''),info.get('imagem',''),info.get('episodio',''),info.get('arquivo',''),info.get('hash','')))
+            c.execute('INSERT OR REPLACE INTO historico_contexto VALUES (?,?,?,?,?,?,?,?)',(vid,info.get('titulo',''),info['pagina'],info.get('fonte',''),info.get('imagem',''),info.get('episodio',''),info.get('arquivo',''),info.get('history_hash') or info.get('hash','')))
         c.commit()

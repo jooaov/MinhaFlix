@@ -3,6 +3,10 @@ import json,os,re,shutil,subprocess,threading,time
 from pathlib import Path
 import torrent_stream
 LOCK=threading.RLock(); JOBS={}; CTX={}
+RESERVA_SEGUNDOS=90
+
+def reserva_suficiente(segundos,position=0,completo=False):
+ return segundos >= max(0,float(position or 0))+RESERVA_SEGUNDOS or (completo and segundos>0)
 
 def configurar(**kwargs):CTX.update(kwargs)
 def base():return (Path(CTX['videos']())/'CatalogoCacheTemporario'/'hls').resolve()
@@ -87,7 +91,7 @@ def pronto(vid,position=0):
  try:
   lines=p.read_text(encoding='utf8').splitlines();seconds=sum(float(line.split(':',1)[1].split(',')[0]) for line in lines if line.startswith('#EXTINF:'))
   end='#EXT-X-ENDLIST' in lines
-  return seconds>=max(12,float(position or 0)+10) or (end and seconds>0)
+  return reserva_suficiente(seconds,position,end)
  except (OSError,ValueError):return False
 
 def tem_trabalho(h):

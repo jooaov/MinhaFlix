@@ -1,0 +1,176 @@
+PackageIdentifier: qBittorrent.qBittorrent
+PackageVersion: 5.3.1
+Documentations:
+- DocumentLabel: Wiki
+  DocumentUrl: https://github.com/qbittorrent/qBittorrent/wiki
+Icons:
+- IconUrl: https://cdn.winget.microsoft.com/icons/c5c6da117b4319f378fc2523b6b6299048db5ec7783097b5629cd61ba516d833.ico
+  IconFileType: ico
+  IconResolution: custom
+  IconTheme: default
+  IconSha256: c5c6da117b4319f378fc2523b6b6299048db5ec7783097b5629cd61ba516d833
+Tags:
+- bittorrent
+- bt
+- download
+- magnet
+- p2p
+- share
+- sharing
+- torrent
+- upload
+PackageLocale: en-US
+Author: 'Sledgehammer999 <sledgehammer999@qbittorrent.org>
+
+  Christophe Dumez <chris@qbittorrent.org>'
+Copyright: "Copyright \xA9 2006-2026 The qBittorrent project"
+Description: 'qBittorrent is a bittorrent client programmed in C++ / Qt that uses
+  libtorrent (sometimes called libtorrent-rasterbar) by Arvid Norberg.
+
+  It aims to be a good alternative to all other bittorrent clients out there. qBittorrent
+  is fast, stable and provides unicode support as well as many features.'
+ShortDescription: Free and reliable P2P Bittorent client.
+License: GPL-3.0
+LicenseUrl: https://github.com/qbittorrent/qBittorrent/blob/master/COPYING
+PackageName: qBittorrent
+PackageUrl: https://www.qbittorrent.org/
+Publisher: The qBittorrent project
+PublisherSupportUrl: https://github.com/qbittorrent/qBittorrent/issues
+PublisherUrl: https://www.qbittorrent.org/
+ReleaseNotes: 'qBittorrent v5.3.1 was released.
+
+  The default version is now based on libtorrent 2.1.x series. It should have less
+  I/O problems compared to 2.0.x series for those who chose to stay on the 1.2.x series.
+  A version based on the 1.2.x series is still provided.
+
+  NOTICE for heavy seeders: The new default libtorrent backend (2.1.x series) is known
+  to have worse read performance compared to the 1.2.x series, which will affect your
+  upload speed. So if you are a heavy seeder you may want to choose the version based
+  on the 1.2.x series. Some details can be found here.
+
+  Library versions
+
+
+  |            |                                            |
+
+  | ---------- | ------------------------------------------ |
+
+  | libtorrent | 1.2.20+gitc5ff6c3186 / 2.1.3+git87b77c039e |
+
+  | Qt         | 6.11.3                                     |
+
+  | Boost      | 1.86 / 1.92                                |
+
+
+  v5.3.1 changelog:
+
+  - BUGFIX: Don''t try to obtain pieces info when no metadata is available (glassez)
+  #25070
+
+  - BUGFIX: Add mnemonic for Plugins menu item (vafada) #25111
+
+  - BUGFIX: Preserve encoded plus signs in HTTP queries (zepx) #25114
+
+  - BUGFIX: Treat a lockfile that names our own PID as stale (ghz-max) #25128
+
+  - BUGFIX: Correctly update item-by-path mapping on folder renamed (glassez) #25135
+
+  - BUGFIX: Fix unexpected drop behavior when dragging from Firefox on Windows (Chocobo1)
+  #25140
+
+  - BUGFIX: Use system theme fallback icon for Open Destination Folder button (FTA7700)
+  #25153
+
+  - BUGFIX: Fix content layout isn''t applied on deduplicated filenames (glassez)
+  #25183
+
+  - BUGFIX: Save search session after restoring it (droplet-gag-saint) #25196
+
+  - BUGFIX: Allow renaming files with invalid names (droplet-gag-saint) #25197
+
+  - BUGFIX: Ensure that recently queued jobs are performed before shutdown (glassez)
+  #25215
+
+  - BUGFIX: Adopt "producer-consumer" pattern in file-based resume data storage (glassez)
+  #25217
+
+  - BUGFIX: Fix WebTorrent trackers are rejected from magnet links (glassez) #25259
+
+  - BUGFIX: Fix performance statistics time units (Chocobo1) #25277
+
+  - WEBUI: Preserve web seed URLs when editing (c8dhjp4tyv-bit) #25096
+
+  - WEBUI: Let search plugins download their own results (Piccirello) #25107
+
+  - WEBUI: Insert translated strings as text instead of HTML (Piccirello) #25145
+
+  - WEBAPI: Fix torrent ID changed event is unhandled (glassez) #25080
+
+  - WEBAPI: Preserve metadata source URI encoding (zepx) #25113
+
+  - WINDOWS: NSIS: Fix wrong registry view (Chocobo1) #25179
+
+  - WINDOWS: NSIS: Remove leftover registry value (Chocobo1) #25180
+
+  - MACOS: Add Homebrew prefix for Apple Silicon to PATH (MaxSiominDev) #25132
+
+  - Full changes'
+ReleaseNotesUrl: https://www.qbittorrent.org/news
+Localization:
+- Documentations:
+  - DocumentLabel: Wiki
+    DocumentUrl: https://github.com/qbittorrent/qBittorrent/wiki
+  Tags:
+  - p2p
+  - "\u4E0A\u4F20"
+  - "\u4E0B\u8F7D"
+  - "\u5171\u4EAB"
+  - "\u5206\u4EAB"
+  - "\u78C1\u529B\u94FE\u63A5"
+  - "\u78C1\u94FE"
+  - "\u79CD\u5B50"
+  PackageLocale: zh-CN
+  Author: 'Sledgehammer999 <sledgehammer999@qbittorrent.org>
+
+    Christophe Dumez <chris@qbittorrent.org>'
+  Copyright: "\u7248\u6743\u6240\u6709 \xA9 2006-2026 The qBittorrent project"
+  Description: "qBittorrent \u662F\u4E00\u6B3E\u4F7F\u7528 C++ / Qt \u7F16\u5199\u7684
+    bittorrent \u5BA2\u6237\u7AEF,\u4F7F\u7528\u4E86 Arvid Norberg \u7684 libtorrent(\u6709\u65F6\u4E5F\u88AB\u79F0\u4E3A
+    libtorrent-rasterbar)\u3002\n\u5B83\u65E8\u5728\u6210\u4E3A\u6240\u6709\u5176\u5B83
+    bittorrent \u5BA2\u6237\u7AEF\u7684\u826F\u597D\u66FF\u4EE3\u54C1\u3002qBittorrent
+    \u5FEB\u901F\u3001\u7A33\u5B9A,\u5E76\u63D0\u4F9B unicode \u652F\u6301\u7B49\u7279\u6027\u3002"
+  ShortDescription: "\u514D\u8D39(\u81EA\u7531)\u53EF\u9760\u7684 P2P Bittorent \u5BA2\u6237\u7AEF"
+  License: GPL-3.0
+  LicenseUrl: https://github.com/qbittorrent/qBittorrent/blob/master/COPYING
+  PackageName: qBittorrent
+  PackageUrl: https://www.qbittorrent.org/
+  Publisher: The qBittorrent project
+  PublisherSupportUrl: https://github.com/qbittorrent/qBittorrent/issues
+  PublisherUrl: https://www.qbittorrent.org/
+  ReleaseNotesUrl: https://www.qbittorrent.org/news
+Installers:
+- Architecture: x64
+  InstallerType: nullsoft
+  InstallerSha256: 836d0f415fdf195cb861a3bc88ac603d2bf4480f78a334d512ad0e458e7c8db5
+  InstallerUrl: https://sourceforge.net/projects/qbittorrent/files/qbittorrent-win32/qbittorrent-5.3.1/qbittorrent_5.3.1_x64_setup.exe/download
+  Scope: machine
+  ElevationRequirement: elevatesSelf
+  ReleaseDate: 2026-11-24
+  InstallerAbortsTerminal: false
+  InstallLocationRequired: false
+  RequireExplicitUpgrade: false
+  DisplayInstallWarnings: false
+  DownloadCommandProhibited: false
+  ArchiveBinariesDependOnPath: false
+  ProductCode: qBittorrent
+  UpgradeBehavior: install
+  FileExtensions:
+  - torrent
+  Protocols:
+  - magnet
+  InstallerSwitches:
+    Silent: /S
+    SilentWithProgress: /S
+    InstallLocation: /D=<INSTALLPATH>
+ManifestVersion: 1.28.0
+ManifestType: merged

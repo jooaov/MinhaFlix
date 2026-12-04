@@ -1,0 +1,137 @@
+[
+  {
+    "hash": "a4fabd6e7b7031cdc7db31e28b8a67f7a8a554e9",
+    "state": "missingFiles",
+    "progress": 0
+  },
+  {
+    "hash": "02ab10d81fc77c6c2ed3e8c830767046945caa70",
+    "state": "missingFiles",
+    "progress": 0
+  },
+  {
+    "hash": "8ba7394d38238368e4d96bf687e812eec10e1f71",
+    "state": "stalledUP",
+    "progress": 1
+  },
+  {
+    "hash": "6052e5b11cad862a6381308e0a8bb87830d248fb",
+    "state": "stalledUP",
+    "progress": 1
+  },
+  {
+    "hash": "95bbaf25d52c61cba13454e5739e6c5e10bfca7a",
+    "state": "missingFiles",
+    "progress": 0
+  },
+  {
+    "hash": "36dc329c9a5191ee40d35f572d40a750aecec27b",
+    "state": "missingFiles",
+    "progress": 0
+  },
+  {
+    "hash": "f7c11736251b05cbef9d09ea38b5c065f636f291",
+    "state": "missingFiles",
+    "progress": 0
+  },
+  {
+    "hash": "d9090f8b2197dd86d1b46655b3a5fddfa3b76864",
+    "state": "missingFiles",
+    "progress": 0
+  },
+  {
+    "hash": "f8d15fa4ee797b188d8a1eedb798347da21c4464",
+    "state": "stalledUP",
+    "progress": 1
+  },
+  {
+    "hash": "4046dd3c2e107b666b6bb3101a4478cd6b643708",
+    "state": "missingFiles",
+    "progress": 0
+  },
+  {
+    "hash": "f4077e77f8f2937045f99b05d65adb348cdfb06b",
+    "state": "missingFiles",
+    "progress": 0
+  },
+  {
+    "hash": "bf6598237a36978b3b43c81c1e72459d9521eb5d",
+    "state": "stalledUP",
+    "progress": 1
+  },
+  {
+    "hash": "e872a00f346bab17d7e2593d08e0fa38f3f885fc",
+    "state": "stalledUP",
+    "progress": 1
+  },
+  {
+    "hash": "d8bf8de6ddb4ae5c7dbb1140e65108a80666139c",
+    "state": "missingFiles",
+    "progress": 0
+  },
+  {
+    "hash": "16a95775cbd1e384e56ec06ddd5e21ddc4431501",
+    "state": "missingFiles",
+    "progress": 0
+  },
+  {
+    "hash": "e3e6e41038c239591983b59f1790fb56705ae02b",
+    "state": "missingFiles",
+    "progress": 0
+  },
+  {
+    "hash": "111b73c34ecf3280c4e769e33105bb01ad5e15fc",
+    "state": "stalledUP",
+    "progress": 1
+  },
+  {
+    "hash": "edc9be013621189954a1e7d4ea514a804739ebb1",
+    "state": "missingFiles",
+    "progress": 0
+  },
+  {
+    "hash": "55442b7819f251379fd232eecb7308cf428a7253",
+    "state": "stoppedDL",
+    "progress": 0
+  },
+  {
+    "hash": "465d6a0eac381e68ca77115f44f19f0c968b9590",
+    "state": "stoppedDL",
+    "progress": 0.15197031351372892
+  },
+  {
+    "hash": "bbc40c34601293efcebabceaa55b8843425504f6",
+    "state": "stalledUP",
+    "progress": 1
+  },
+  {
+    "hash": "e88d90ef33da183fce8a7a63b765db7ae7ce33ee",
+    "state": "forcedUP",
+    "progress": 1
+  },
+  {
+    "hash": "f2772646161a6bba31d352f1a3f7394e6428be83",
+    "state": "missingFiles",
+    "progress": 0
+  },
+  {
+    "hash": "c44da828fbe6555384658e2d687930378b2154ed",
+    "state": "stalledUP",
+    "progress": 1
+  },
+  {
+    "hash": "1bc401110ac9c7349531af2b6bbd7ddf5d06db3d",
+    "state": "stalledUP",
+    "progress": 1
+  },
+  {
+    "hash": "0af2648d33782e38b870324f8d3bd9b648e1b650",
+    "state": "missingFiles",
+    "progress": 0
+  },
+  {
+    "hash": "37eef9fdde6e6d760299380d3cf0c75f9d534b9e",
+    "state": "missingFiles",
+    "progress": 0
+  }
+]

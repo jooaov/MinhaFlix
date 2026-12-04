@@ -79,7 +79,9 @@ def export(db):
     fd, temp = tempfile.mkstemp(prefix='torrents_',suffix='.tmp',dir=PASTA)
     try:
         with os.fdopen(fd,'w',encoding='utf-8') as f:
-            for (link,) in db.execute('SELECT DISTINCT link FROM links ORDER BY link'):
+            tem_removidos=db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='seeds_removidos'").fetchone()
+            sql='SELECT DISTINCT l.link FROM links l WHERE NOT EXISTS (SELECT 1 FROM seeds_removidos r WHERE r.pagina=l.pagina AND r.link=l.link) ORDER BY l.link' if tem_removidos else 'SELECT DISTINCT link FROM links ORDER BY link'
+            for (link,) in db.execute(sql):
                 f.write(link + '\n')
         os.replace(temp,PASTA / 'torrents.txt')
     finally:
@@ -92,7 +94,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--limite', type=int, default=0, help='Número máximo de páginas nesta execução; 0 = todas')
     args = ap.parse_args()
-    db = sqlite3.connect(PASTA / 'progresso_torrents.sqlite3')
+    db = sqlite3.connect(PASTA / 'progresso_torrents.sqlite3', timeout=60)
     db.executescript('CREATE TABLE IF NOT EXISTS paginas (url TEXT PRIMARY KEY, concluida INTEGER DEFAULT 0); CREATE TABLE IF NOT EXISTS links (pagina TEXT, link TEXT, UNIQUE(pagina,link)); CREATE TABLE IF NOT EXISTS mapas (url TEXT PRIMARY KEY, concluido INTEGER DEFAULT 0); CREATE TABLE IF NOT EXISTS detalhes (pagina TEXT PRIMARY KEY, titulo TEXT NOT NULL, imagem TEXT NOT NULL); CREATE TABLE IF NOT EXISTS config (chave TEXT PRIMARY KEY, valor TEXT); CREATE TABLE IF NOT EXISTS opcoes (pagina TEXT NOT NULL, grupo TEXT NOT NULL, indice TEXT NOT NULL, link TEXT NOT NULL, qualidade TEXT NOT NULL, formato TEXT NOT NULL, tamanho TEXT NOT NULL, PRIMARY KEY(pagina,grupo,indice));')
     if not db.execute("SELECT 1 FROM config WHERE chave='metadados_v1'").fetchone():
         db.execute('UPDATE paginas SET concluida=0'); db.execute("INSERT INTO config VALUES ('metadados_v1','1')"); db.commit()

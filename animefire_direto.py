@@ -5,6 +5,7 @@ from pathlib import Path
 from contextlib import closing
 import animefire_catalogo as catalogo
 import filmeflix_direto
+import torrent_hls
 
 ROOT=Path(__file__).resolve().parent
 INDEX=ROOT/'black_clover_animefire.json'
@@ -71,9 +72,11 @@ def localizar_hash(h):
 
 def listar():
  titles=catalogo.titles()
+ with closing(catalogo.db()) as c:com_episodios={r[0] for r in c.execute('SELECT DISTINCT anime_id FROM episodios')}
+ titles=[t for t in titles if t.get('id') in com_episodios]
  if not any(x['id']=='lz78h__iYFA' for x in titles):
   black=fallback_black()
-  if black:titles.append(black)
+  if black and black.get('total',0)>0:titles.append(black)
  items=[titulo_item(t) for t in titles]
  items.extend(filmeflix_direto.titulos())
  for h in estado():
@@ -84,6 +87,7 @@ def listar():
 def estado():
  with closing(db()) as c:
   return {h:{'hash':h,'state':s,'progress':p,'erro':e,'direto':True} for h,s,p,e in c.execute('SELECT hash,estado,progresso,erro FROM downloads')}
+
 
 def salvar(h,state,progress,error=''):
  with closing(db()) as c:
@@ -235,6 +239,21 @@ def recuperar():
   if re.fullmatch('[0-9a-f]{40}',h):shutil.rmtree(ROOT/'player_cache'/'animefire'/h,ignore_errors=True)
 
 
+def reserva_local(work,position=0):
+ try:
+  lines=(work/'local.m3u8').read_text(encoding='utf8').splitlines()
+  seconds=0.;duration=None;all_segments=True;has_segment=False
+  for line in lines:
+   line=line.strip()
+   if line.startswith('#EXTINF:'):
+    duration=float(line.split(':',1)[1].split(',')[0])
+   elif line and not line.startswith('#'):
+    if duration is None or not re.fullmatch(r'\d{6}\.(?:m4s|ts)',line) or not (work/line).is_file():
+     all_segments=False;break
+    seconds+=duration;duration=None;has_segment=True
+  return torrent_hls.reserva_suficiente(seconds,position,has_segment and all_segments and '#EXT-X-ENDLIST' in lines)
+ except (OSError,ValueError):return False
+
 def previews(items,player):
  result=[];states=estado()
  with closing(player.db()) as c:hist={x[0]:{'posicao':x[1],'duracao':x[2],'atualizado':x[3]} for x in c.execute('SELECT id,posicao,duracao,atualizado FROM historico')}
@@ -242,8 +261,13 @@ def previews(items,player):
   h=x.get('hash','')
   if not x.get('direto') or states.get(h,{}).get('state') not in ('downloading','pausedDL'):continue
   work=(ROOT/'player_cache'/'animefire'/h).resolve()
-  if not (work/'local.m3u8').is_file() or not all((work/n).is_file() for n in ('init.mp4','000000.m4s','000001.m4s','000002.m4s')):continue
+  if not (work/'local.m3u8').is_file():continue
+  if (work/'init.mp4').is_file():first=work/'init.mp4'
+  elif (work/'000000.ts').is_file():first=work/'000000.ts'
+  else:continue
   vid=hashlib.sha256(('animefire\n'+h).encode()).hexdigest()
-  with player.LOCK:player.VIDEOS[vid]={'path':work/'init.mp4','base':work,'hash':h,'original':str(work/'init.mp4'),'direto':True}
+  historico_id=hashlib.sha256(('animefire\n'+x.get('history_hash',h)).encode()).hexdigest()
+  if not reserva_local(work,(hist.get(historico_id) or {}).get('posicao',0)):continue
+  with player.LOCK:player.VIDEOS[vid]={'path':first,'base':work,'hash':h,'original':str(first),'direto':True}
   result.append({'id':vid,'titulo':x['nome'],'pagina':x['pagina'],'fonte':x['fonte'],'imagem':x['imagem'],'episodio':x['episodio'],'arquivo':'Episódio em download.m3u8','hash':h,'historico':hist.get(vid),'direto':True,'streaming':True,'hls':True,'url':'/animefire/'+h+'/local.m3u8'})
  return result

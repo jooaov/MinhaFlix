@@ -1,4 +1,4 @@
-import ctypes, os, re, subprocess, sys, threading, time, webbrowser
+import ctypes, os, re, socket, subprocess, sys, threading, time, webbrowser
 from pathlib import Path
 import pystray
 from PIL import Image, ImageDraw
@@ -23,7 +23,40 @@ token=CHAVE.read_text(encoding='utf8').strip()
 parar=threading.Event()
 processo=None
 
+class ProcessoExistente:
+    def __init__(self,pid):
+        self.kernel=ctypes.WinDLL('kernel32',use_last_error=True)
+        self.kernel.OpenProcess.argtypes=[ctypes.c_ulong,ctypes.c_int,ctypes.c_ulong]
+        self.kernel.OpenProcess.restype=ctypes.c_void_p
+        self.kernel.WaitForSingleObject.argtypes=[ctypes.c_void_p,ctypes.c_ulong]
+        self.kernel.WaitForSingleObject.restype=ctypes.c_ulong
+        self.kernel.TerminateProcess.argtypes=[ctypes.c_void_p,ctypes.c_uint]
+        self.kernel.CloseHandle.argtypes=[ctypes.c_void_p]
+        self.handle=self.kernel.OpenProcess(0x00100001,False,pid)
+        if not self.handle:raise OSError('Não foi possível acompanhar o servidor existente')
+    def poll(self):
+        return None if self.kernel.WaitForSingleObject(self.handle,0)==0x102 else 0
+    def terminate(self):
+        if self.poll() is None:self.kernel.TerminateProcess(self.handle,0)
+    def wait(self,timeout=10):
+        self.kernel.WaitForSingleObject(self.handle,int(timeout*1000))
+    def close(self):
+        if self.handle:self.kernel.CloseHandle(self.handle);self.handle=None
+
+def servidor_existente():
+    comando="Get-NetTCPConnection -LocalPort 8765 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $p = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $_.OwningProcess); if ($p.Name -match '^pythonw?\\.exe$' -and $p.CommandLine -match '(^|[\\\\/])catalogo_celular\\.py([\" ]|$)') { $p.ProcessId } }"
+    try:
+        result=subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',comando],capture_output=True,text=True,timeout=12,creationflags=CRIAR_SEM_JANELA)
+        ids=[line.strip() for line in result.stdout.splitlines() if line.strip().isdigit()]
+        if ids:return ProcessoExistente(int(ids[0]))
+    except (OSError,subprocess.TimeoutExpired):pass
+    return None
+
 def endereco():
+    try:
+        with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as sock:
+            sock.connect(('192.168.0.1',80));return 'http://'+sock.getsockname()[0]+':8765/'
+    except OSError:pass
     if not LOG.exists(): return None
     m=re.search(r'http://[^\s]+',LOG.read_text(encoding='utf8',errors='replace'))
     return m.group(0) if m else None
@@ -32,11 +65,13 @@ def executar():
     global processo
     env=os.environ.copy(); env['CATALOGO_TOKEN']=token; env['PYTHONUTF8']='1'
     while not parar.is_set():
-        with LOG.open('w',encoding='utf8') as saida, ERROS.open('a',encoding='utf8') as erros:
-            processo=subprocess.Popen([sys.executable,'-u',str(PASTA/'catalogo_celular.py')],cwd=str(PASTA),env=env,stdout=saida,stderr=erros,stdin=subprocess.DEVNULL,creationflags=CRIAR_SEM_JANELA)
+        existente=servidor_existente()
+        with LOG.open('a' if existente else 'w',encoding='utf8') as saida, ERROS.open('a',encoding='utf8') as erros:
+            processo=existente or subprocess.Popen([sys.executable,'-u',str(PASTA/'catalogo_celular.py')],cwd=str(PASTA),env=env,stdout=saida,stderr=erros,stdin=subprocess.DEVNULL,creationflags=CRIAR_SEM_JANELA)
             while processo.poll() is None and not parar.wait(1): pass
             if parar.is_set() and processo.poll() is None:
                 processo.terminate(); processo.wait(timeout=10)
+        if existente:existente.close()
         if parar.wait(15): break
 
 def mostrar(icon,item):
