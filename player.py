@@ -3,6 +3,9 @@ import hashlib,json,math,os,re,shutil,sqlite3,subprocess,threading,time,tempfile
 from pathlib import Path
 from contextlib import closing
 import extrair_arquivos
+import organizacao_torrent
+import catalogo_grupos
+import tmdb_dados
 ROOT=Path(__file__).resolve().parent
 DB=ROOT/'historico_player.sqlite3'
 CACHE=ROOT/'player_cache'
@@ -54,13 +57,19 @@ def biblioteca(itens, torrents, arquivos):
             if hh != h:continue
             original_path=Path(original).resolve();converted_path=Path(converted).resolve()
             if original_path.is_relative_to(base) and converted_path.is_relative_to(base) and converted_path.is_file():paths.append(original_path)
-        for p in sorted(set(paths),key=lambda p:str(p).casefold()):
+        paths=sorted(set(paths),key=lambda p:str(p).casefold())
+        tipo=item.get('tipo') or tmdb_dados.resultado(item.get('pagina','')).get('tipo') or catalogo_grupos.tipo(item)
+        if tipo=='movie' and paths:
+            paths=[max(paths,key=lambda p:p.stat().st_size if p.is_file() else 0)]
+        for p in paths:
             rel=str(p.relative_to(base));vid=hashlib.sha256((h+'\n'+rel).encode()).hexdigest()
             convertido=next((Path(q[3]).resolve() for q in convertidos if q[0]==vid and q[1]==h),None)
             if convertido and convertido.is_file() and convertido.is_relative_to(base):p=convertido
             if not p.is_file():continue
-            registro[vid]={'path':p,'base':base,'hash':h,'original':str(base / rel),'titulo':item['nome'],'pagina':item['pagina'],'fonte':item['fonte'],'imagem':item['imagem'],'episodio':item.get('episodio',''),'arquivo':p.name}
-            lista.append({'id':vid,'titulo':item['nome'],'pagina':item['pagina'],'fonte':item['fonte'],'imagem':item['imagem'],'episodio':item.get('episodio',''),'arquivo':p.name,'hash':h})
+            ep=organizacao_torrent.episodio_arquivo(rel,item) if tipo!='movie' else None
+            rotulo=f'S{ep[0]:02d}E{ep[1]:02d}' if ep else item.get('episodio','')
+            registro[vid]={'path':p,'base':base,'hash':h,'original':str(base / rel),'titulo':item['nome'],'pagina':item['pagina'],'fonte':item['fonte'],'imagem':item['imagem'],'episodio':rotulo,'arquivo':p.name}
+            lista.append({'id':vid,'titulo':item['nome'],'pagina':item['pagina'],'fonte':item['fonte'],'imagem':item['imagem'],'episodio':rotulo,'arquivo':p.name,'hash':h})
     with LOCK:
         VIDEOS.clear();VIDEOS.update(registro)
     with closing(db()) as c:hist={x[0]:{'posicao':x[1],'duracao':x[2],'atualizado':x[3]} for x in c.execute('SELECT id,posicao,duracao,atualizado FROM historico')}

@@ -18,3 +18,13 @@ catalogo_roku.zip
 chave_catalogo.txt
 .env
 .env.*
+
+# MinhaFlix - teste local TorrServer
+.minhaflix-streaming-backup/
+.torrserver-minhaflix/
+minhaflix_streaming.json
+minhaflix_streaming_metricas.jsonl
+/catalogo_roku_streaming.zip
+/relatorio_importacoes/
+/.minhaflix-modo-continuar-backup/
+/backup_qbittorrent_*.zip

@@ -240,7 +240,11 @@ sub chooseItem(i as integer)
     else if m.mode = "subtitleResults"
         if r.data <> invalid then request("/api/legendas/baixar", FormatJson({pagina:m.subtitleContext.pagina,nome:m.subtitleContext.nome,temporada:m.subtitleContext.temporada,episodio:m.subtitleContext.episodio,id:r.data.id}), "subtitleDownloaded")
     else if m.mode = "tempVersions"
-        if r.data <> invalid then request("/api/assistir/iniciar", FormatJson({id:r.data.id,experimental:m.streamingExperimental}), "tempStarted")
+        if r.data <> invalid
+            payload={id:r.data.id,experimental:m.streamingExperimental}
+            if m.streamingExperimental and m.tempOrigin = "episode" and r.data.pacote_episodios = true then payload.episodio_alvo=[m.episode.temporada,m.episode.numero]
+            request("/api/assistir/iniciar", FormatJson(payload), "tempStarted")
+        end if
     else if m.mode = "tempVideos"
         if r.data <> invalid then m.currentVideo = r.data : showTempPlaybackActions()
     else if m.mode = "tempVideoActions"
@@ -408,6 +412,9 @@ sub response()
         m.tempSession = d.sessao : m.currentVideo = invalid : m.mode = "tempPreparing"
         showList("PREPARANDO PARA ASSISTIR",[{label:"Cancelar",action:"cancel"}])
         if m.streamingExperimental then m.message.text = "Preparando streaming experimental." else m.message.text = "Baixando temporariamente; a reprodução começa após 100%."
+        m.tempTimer.control = "start" : pollTemp()
+    else if kind = "tempNextStarted"
+        m.mode = "tempPreparing" : showList("PREPARANDO PRÓXIMO EPISÓDIO",[{label:"Cancelar",action:"cancel"}])
         m.tempTimer.control = "start" : pollTemp()
     else if kind = "titleAdded" or kind = "titleControlled"
         request("/api/roku/ficha?url=" + m.item.pagina, "", "ficha")
@@ -635,6 +642,7 @@ sub tempStatusDone()
     if d.estado = "pronto" and m.mode = "tempPreparing" and d.videos <> invalid and d.videos.count() > 0
         if d.videos.count() = 1
             m.currentVideo = d.videos[0] : m.startFromZero = false : m.mode = "tempPlaying" : playVideo()
+            if d.proximo_episodio <> invalid then m.nextVideo = {tempNext:true} : atualizarBotaoProximo()
         else
             rows = []
             for each v in d.videos : rows.push({label:v.episodio + " " + v.arquivo,data:v}) : end for
@@ -1137,6 +1145,12 @@ end sub
 sub nextEpisodeSelected()
     if not m.video.visible or m.nextVideo = invalid then return
     proximo = m.nextVideo
+    if proximo.tempNext = true and m.tempSession <> invalid
+        payload={sessao:m.tempSession,id:m.currentVideo.id,posicao:m.video.position,duracao:m.video.duration}
+        saveProgress() : m.nextButton.visible = false : m.video.control = "stop" : m.video.visible = false
+        m.nextVideo = invalid : request("/api/assistir/proximo",FormatJson(payload),"tempNextStarted")
+        return
+    end if
     saveProgress() : stopTemp()
     m.nextButton.visible = false : m.video.control = "stop" : m.video.visible = false
     m.currentVideo = proximo : m.startFromZero = true
@@ -1186,6 +1200,7 @@ sub videoState()
         if wasTemp then returnTempOrigin()
         m.message.text = "Não foi possível reproduzir este formato no Roku. Confira o arquivo ou converta pelo catálogo."
     else if m.video.state = "finished"
+        if m.nextVideo <> invalid and m.nextVideo.tempNext = true and m.tempSession <> invalid then nextEpisodeSelected() : return
         m.nextButton.visible = false
         wasTemp = m.tempSession <> invalid
         saveProgress() : stopTemp() : m.video.visible = false : m.list.setFocus(true)

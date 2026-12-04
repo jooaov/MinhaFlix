@@ -4,7 +4,9 @@ from contextlib import closing
 from pathlib import Path
 import animefire_direto as anime
 import player
+import organizacao_torrent
 import torrent_hls
+import minhaflix_torrserver as ts_stream
 ROOT=Path(__file__).resolve().parent
 CACHE=(ROOT/'player_cache'/'sessoes').resolve()
 DB=ROOT/'assistir_temporario.sqlite3'
@@ -44,8 +46,9 @@ def torrents():return json.loads(qbit('torrents/info'))
 
 def com_hash(h):return next((t for t in torrents() if t.get('hash','').lower()==h),None)
 
-def iniciar(item, experimental=False):
+def iniciar(item, experimental=False, episodio_alvo=None):
  if not item or item.get('animefire_titulo'):raise ValueError('Escolha um episódio ou uma fonte para assistir.')
+ if episodio_alvo is not None and (not isinstance(episodio_alvo,list) or len(episodio_alvo)!=2 or any(type(n)!=int or not 1<=n<=999 for n in episodio_alvo)):raise ValueError('Episódio inválido.')
  original=item['hash']
  if not re.fullmatch('[0-9a-f]{40}',original or ''):raise ValueError('Esta fonte ainda não permite identificar o torrent para assistir em cache.')
  with LOCK:
@@ -53,8 +56,9 @@ def iniciar(item, experimental=False):
   with closing(db()) as c:rows=c.execute('SELECT dados FROM sessoes').fetchall()
   if any(json.loads(r[0]).get('original')==original for r in rows):raise ValueError('Este título já está aberto em outra sessão temporária.')
   sid=secrets.token_hex(16);folder=pasta(sid);folder.mkdir(parents=True,exist_ok=False)
-  s={'id':sid,'item':item,'original':original,'direto':bool(item.get('direto')),'proprio':False,'criado':time.time(),'experimental':bool(experimental)}
+  s={'id':sid,'item':item,'original':original,'direto':bool(item.get('direto')),'proprio':False,'criado':time.time(),'experimental':bool(experimental),'episodio_alvo':episodio_alvo}
   gravar(s)
+  ts_stream.event(s, 'start', experimental=bool(experimental), direct_source=s['direto'])
   try:
    if s['direto']:
     existing=anime.estado().get(original)
@@ -66,11 +70,16 @@ def iniciar(item, experimental=False):
      anime.iniciar(temp,str(folder))
    else:
     existing=com_hash(original)
-    if existing:
+    pacote=experimental and (organizacao_torrent.pacote(item) or episodio_alvo is not None)
+    if pacote:
+     if not ts_stream.begin(s,folder,CTX['corrigir'](item['link']),gravar):raise ValueError('Para streaming de episódios de um pacote, ative o TorrServer experimental.')
+    elif existing:
      s['existente']=True
      if experimental and existing.get('progress',0)<1 and not existing.get('seq_dl',False):
       s['restaurar_sequencial']=True;gravar(s)
       qbit('torrents/toggleSequentialDownload',{'hashes':original})
+    elif ts_stream.begin(s,folder,CTX['corrigir'](item['link']),gravar):
+     pass # Streaming via TorrServer; no qBittorrent download is created.
     else:
      s['proprio']=True;s['tag']='assistir_temp_'+sid;gravar(s)
      params={'urls':CTX['corrigir'](item['link']),'savepath':str(folder),'autoTMM':'false','tags':s['tag']}
@@ -115,12 +124,54 @@ def estimativa_direta(sid, progresso, estado):
   if delta<=0 or agora-ultima_mudanca>=30:return None
   return max(1,round((1-progresso)*(agora-inicio)/delta))
 
+# MinhaFlix: modo de reproducao persistente v1
+MODOS_SESSAO={}
+
+def preparar_historico_modo(c):
+ c.execute("CREATE TABLE IF NOT EXISTS historico_modo (id TEXT PRIMARY KEY, modo TEXT NOT NULL CHECK(modo IN ('streaming','assistir')))")
+
+def registrar_modo(sid,vid):
+ if not isinstance(sid,str) or not re.fullmatch('[0-9a-f]{32}',sid):return False
+ if not isinstance(vid,str) or not re.fullmatch('[0-9a-f]{64}',vid):return False
+ with LOCK:
+  dados=MODOS_SESSAO.get(sid)
+  if not dados or vid not in dados[1]:return False
+  with closing(player.db()) as c:
+   preparar_historico_modo(c)
+   # Only persist a mode when playback progress has actually been saved.
+   result=c.execute('INSERT OR REPLACE INTO historico_modo (id,modo) SELECT id,? FROM historico WHERE id=?',(dados[0],vid))
+   c.commit()
+   return result.rowcount>0
+
 def status(sid):
+ result=_status_sem_modo(sid)
+ if result.get('estado')=='pronto':
+  with LOCK:
+   try:s=carregar(sid)
+   except ValueError:return result
+   if not s.get('encerrando'):
+    modo='streaming' if s.get('experimental') else 'assistir'
+    ids={v['id'] for v in result.get('videos',[]) if isinstance(v.get('id'),str)}
+    if ids:
+     anterior=MODOS_SESSAO.get(sid)
+     if anterior:ids.update(anterior[1])
+     MODOS_SESSAO[sid]=(modo,ids)
+ return result
+
+def proximo(sid):
+ with LOCK:
+  s=carregar(sid)
+  if s.get('encerrando') or s.get('engine')!='torrserver':raise ValueError('Próximo episódio indisponível nesta sessão.')
+  ts_stream.proximo(s,gravar)
+  return {'ok':True}
+
+def _status_sem_modo(sid):
  with LOCK:
   s=carregar(sid)
   if s['encerrando']:raise ValueError('Sessão encerrada')
   gravar(s)
  item=s['item'];folder=pasta(sid)
+ if s.get('engine')=='torrserver':return ts_stream.status(s)
  if s['direto']:
   if s.get('existente'):
    op=anime.biblioteca([item],CTX['videos'](),player)
@@ -142,6 +193,10 @@ def status(sid):
  if not t:return {'estado':'preparando','progresso':0,'videos':[]}
  if t.get('state','').lower() in ('error','missingfiles'):return {'estado':'erro','mensagem':'O torrent não pôde ser baixado.'}
  progresso=t.get('progress',0); estado_torrent=t.get('state','').lower(); fontes=t.get('num_seeds',0) or 0
+ if s.get('experimental') and item.get('tipo')!='movie':
+  files=json.loads(qbit('torrents/files?'+urllib.parse.urlencode({'hash':s['original']})))
+  if sum(1 for f in files if Path(f.get('name','')).suffix.lower() in player.EXT)>1:
+   return {'estado':'erro','mensagem':'Streaming experimental indisponível para torrents com vários vídeos de série. Baixe no PC para organizar os episódios.'}
  if progresso>=1:
   def arquivos(h):return json.loads(qbit('torrents/files?'+urllib.parse.urlencode({'hash':h})))
   files=arquivos(s['original'])
@@ -171,7 +226,8 @@ def status(sid):
  eta=t.get('eta')
  if op or progresso>=1 or not t.get('dlspeed') or not isinstance(eta,(int,float)) or not 0<eta<8640000:eta=None
  for v in op:v['temporario']=True
- return {'estado':'pronto' if op else 'preparando','progresso':progresso,'mensagem':mensagem,'tempo_restante_segundos':eta,'videos':op}
+ if op and s.get('experimental'):ts_stream.ready_once(s,mode='hls' if op[0].get('hls') else 'file')
+ return {'estado':'pronto' if op else 'preparando','progresso':progresso,'mensagem':mensagem,'tempo_restante_segundos':eta,'videos':op,'engine':'qbittorrent'}
 
 def liberar(sid,vid=None,posicao=None,duracao=None):
  with LOCK:
@@ -179,7 +235,10 @@ def liberar(sid,vid=None,posicao=None,duracao=None):
   if s['encerrando']:return
   # Store position before removing the registration/file.
   if vid and posicao is not None and duracao is not None:
-   try:status(sid);player.progresso(vid,posicao,duracao)
+   try:
+    if not ts_stream.save_progress(vid,posicao,duracao):
+     status(sid);player.progresso(vid,posicao,duracao)
+    registrar_modo(sid,vid)
    except Exception:pass
   s['encerrando']=True;ETA_DIRETO.pop(sid,None);gravar(s)
  solicitar_limpeza(s)
@@ -193,6 +252,12 @@ def solicitar_limpeza(s):
 def limpar(s):
  try:
   sid=s['id'];folder=pasta(sid)
+  with LOCK:MODOS_SESSAO.pop(sid,None)
+  if s.get('engine')=='torrserver':
+   ts_stream.close_session(s)
+   if folder.exists():shutil.rmtree(folder)
+   with closing(db()) as c:c.execute('DELETE FROM sessoes WHERE id=?',(sid,));c.commit()
+   return
   if not s.get('direto'):CTX['aguardar_extracao'](s['original'])
   if not s.get('direto'):CTX['stop_hls'](s['original'])
   if s.get('existente') and s.get('restaurar_sequencial'):
