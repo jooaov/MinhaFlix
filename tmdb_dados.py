@@ -5,6 +5,17 @@ from contextlib import closing
 ROOT=Path(__file__).resolve().parent
 DB=ROOT/'tmdb_cache.sqlite3'
 LOCK=threading.Lock(); STOP=threading.Event(); WAKE=threading.Event(); CACHE={}; QUEUE={}; KEY=''; NEXT=0.0
+CHAVES_RESUMO = ('estado','versao','rc_versao','rc_consulta','tmdb_id','imdb_id',
+                'sinopse','imagem','imagem_fundo','titulo','titulo_original','tipo','nota',
+                'generos','genero_ids','duracao','data')
+
+
+def resumir(dados):
+ resumo={k:dados[k] for k in CHAVES_RESUMO if k in dados}
+ if dados.get('elenco'):
+  resumo['elenco_busca']=tuple((a.get('nome',''),a.get('personagem',''))
+                              for a in dados['elenco'] if isinstance(a,dict))
+ return resumo
 
 def db():
  c=sqlite3.connect(DB,timeout=20)
@@ -16,7 +27,7 @@ def iniciar(key):
  KEY=key
  with closing(db()) as c:
   for page,data in c.execute('SELECT pagina,dados FROM titulos'):
-   try:CACHE[page]=json.loads(data)
+   try:CACHE[page]=resumir(json.loads(data))
    except ValueError:pass
  threading.Thread(target=trabalhar,daemon=True).start()
 
@@ -40,7 +51,7 @@ def buscar(path,params):
  NEXT=time.monotonic()+0.30
  with urllib.request.urlopen(req,timeout=20) as r:return json.load(r)
 
-def consultar(titulo):
+def consultar(titulo,tipo_esperado=None):
  nome,ano,serie=preparar(titulo)
  if not nome:return {'estado':'nao_encontrado'}
  resposta=buscar('/search/multi',{'query':nome,'language':'pt-BR','include_adult':'false'})
@@ -48,19 +59,22 @@ def consultar(titulo):
  for x in resposta.get('results',[]):
   tipo=x.get('media_type');
   if tipo not in ('movie','tv') or (serie and tipo!='tv'):continue
+  if tipo_esperado and tipo!=tipo_esperado:continue
   nomes=[x.get('title',''),x.get('original_title',''),x.get('name',''),x.get('original_name','')]
   alvo=normal(nome);score=max((difflib.SequenceMatcher(None,alvo,normal(n)).ratio() for n in nomes if n),default=0)
   date=x.get('release_date') if tipo=='movie' else x.get('first_air_date')
   ano_tmdb=int(date[:4]) if date and date[:4].isdigit() else None
   if ano and ano_tmdb and not serie and abs(ano-ano_tmdb)>1:continue
-  if score>=0.90:candidatos.append((score,x))
+  if tipo_esperado and ano and ano_tmdb!=ano:continue
+  if score>=(0.99 if tipo_esperado else 0.90):candidatos.append((score,x))
  if not candidatos:return {'estado':'nao_encontrado'}
  candidatos.sort(key=lambda z:z[0],reverse=True)
  if len(candidatos)>1 and candidatos[0][0]-candidatos[1][0]<0.02 and candidatos[0][1]['id']!=candidatos[1][1]['id']:
+  if tipo_esperado:return {'estado':'nao_encontrado'}
   first,second=candidatos[0][1],candidatos[1][1]
   if not (candidatos[0][0]>=0.99 and first.get('popularity',0)>5*max(1,second.get('popularity',0)) and first.get('vote_count',0)>=30):return {'estado':'nao_encontrado'}
  x=candidatos[0][1];tipo=x['media_type']
- d=buscar('/'+tipo+'/'+str(x['id']),{'language':'pt-BR','append_to_response':'credits'})
+ d=buscar('/'+tipo+'/'+str(x['id']),{'language':'pt-BR','append_to_response':'credits,external_ids' if tipo_esperado else 'credits'})
  img=lambda path,size:'https://image.tmdb.org/t/p/'+size+path if path else ''
  elenco=[{'nome':a.get('name',''),'personagem':a.get('character',''),'imagem':img(a.get('profile_path'),'w185')} for a in d.get('credits',{}).get('cast',[])[:15]]
  episodios=[]
@@ -73,20 +87,43 @@ def consultar(titulo):
   except urllib.error.HTTPError as exc:
    if exc.code!=404:raise
  genres=d.get('genres',[])
- return {'estado':'pronto','versao':2,'sinopse':d.get('overview',''),'imagem':img(d.get('poster_path'),'w500'),'elenco':elenco,'titulo':d.get('title') or d.get('name',''),'titulo_original':d.get('original_title') or d.get('original_name',''),'fonte':'TMDB','tipo':tipo,'nota':d.get('vote_average') if d.get('vote_count',0)>0 else None,'generos':[g.get('name','') for g in genres],'genero_ids':[g.get('id') for g in genres],'duracao':d.get('runtime') if tipo=='movie' else None,'data':d.get('release_date') or d.get('first_air_date') or '', 'episodios':episodios}
+ return {'estado':'pronto','versao':2,'tmdb_id':x['id'],'imdb_id':d.get('imdb_id') or (d.get('external_ids') or {}).get('imdb_id'),'sinopse':d.get('overview',''),'imagem':img(d.get('poster_path'),'w500'),'imagem_fundo':img(d.get('backdrop_path'),'w780'),'elenco':elenco,'titulo':d.get('title') or d.get('name',''),'titulo_original':d.get('original_title') or d.get('original_name',''),'fonte':'TMDB','tipo':tipo,'nota':d.get('vote_average') if d.get('vote_count',0)>0 else None,'generos':[g.get('name','') for g in genres],'genero_ids':[g.get('id') for g in genres],'duracao':d.get('runtime') if tipo=='movie' else None,'data':d.get('release_date') or d.get('first_air_date') or '', 'episodios':episodios}
 
-def agendar(page,title,prioridade=False):
+def agendar(page,title,prioridade=False,tipo_esperado=None):
  if not page or not title or not KEY:return
+ if page.startswith('rc-meta:'):
+  if tipo_esperado not in ('movie','tv'):return
+  consulta=[title,tipo_esperado]
+  with LOCK:
+   info=CACHE.get(page,{})
+   if info.get('rc_versao')==1 and info.get('rc_consulta')==consulta:return
+   CACHE.pop(page,None)
+   anterior=QUEUE.get(page)
+   if anterior is None or anterior[0]!=title or len(anterior)!=4 or anterior[3]!=tipo_esperado or (prioridade and anterior[1]!=0):
+    QUEUE[page]=(title,0 if prioridade else 1,time.time(),tipo_esperado)
+  WAKE.set()
+  return
  with LOCK:
   if (page not in CACHE or (CACHE[page].get('estado')=='pronto' and CACHE[page].get('versao',0)<2)) and (page not in QUEUE or prioridade):
    QUEUE[page]=(title,0 if prioridade else 1,time.time())
  WAKE.set()
 
-def resultado(page):
+def resumo(page):
  with LOCK:
   info=CACHE.get(page,{'estado':'pendente'}).copy()
   if info.get('estado')=='pronto' and info.get('versao',0)<2: return {'estado':'pendente'}
   return info
+
+
+def resultado(page):
+ info=resumo(page)
+ if info.get('estado')!='pronto':return info
+ with closing(db()) as c:
+  row=c.execute('SELECT dados FROM titulos WHERE pagina=?',(page,)).fetchone()
+ if row:
+  try:return json.loads(row[0])
+  except ValueError:pass
+ return info
 
 def enriquecer(items):
  with LOCK: current=CACHE.copy()
@@ -107,13 +144,20 @@ def trabalhar():
    if item: QUEUE.pop(item[0],None)
   if not item:
    WAKE.wait(10);WAKE.clear();continue
-  page,(title,_,__)=item
+  page,job=item
+  title,_,__=job[:3]
+  tipo_esperado=job[3] if len(job)>3 else None
   with LOCK:
-   if page in CACHE and (CACHE[page].get('estado')!='pronto' or CACHE[page].get('versao',0)>=2):continue
+   if tipo_esperado:
+    info=CACHE.get(page,{})
+    if info.get('rc_versao')==1 and info.get('rc_consulta')==[title,tipo_esperado]:continue
+   elif page in CACHE and (CACHE[page].get('estado')!='pronto' or CACHE[page].get('versao',0)>=2):continue
   try:
-   dados=consultar(title)
+   dados=consultar(title,tipo_esperado) if tipo_esperado else consultar(title)
+   if tipo_esperado:dados.update(rc_versao=1,rc_consulta=[title,tipo_esperado])
    with closing(db()) as c:c.execute('INSERT OR REPLACE INTO titulos VALUES (?,?,?)',(page,json.dumps(dados,ensure_ascii=False),time.time()));c.commit()
-   with LOCK:CACHE[page]=dados
+   with LOCK:CACHE[page]=resumir(dados)
   except Exception:
-   with LOCK:QUEUE[page]=(title,1,time.time()+60)
+   with LOCK:
+    if page not in QUEUE:QUEUE[page]=(title,1,time.time()+60)+( (tipo_esperado,) if tipo_esperado else () )
    STOP.wait(15)

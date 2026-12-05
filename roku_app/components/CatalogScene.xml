@@ -6,14 +6,15 @@
   <Rectangle width="1280" height="720" color="0x171323FF" />
   <Rectangle translation="[0,0]" width="1280" height="125" color="0x292039FF" />
   <Poster id="mascot" translation="[55,18]" width="90" height="68" uri="pkg:/images/draquina.jpg" loadDisplayMode="scaleToZoom" />
-  <Label id="brand" translation="[160,24]" width="440" height="30" font="font:MediumBoldSystemFont" text="DRAQUINAFLIX  •  MIAU" color="0xDFC9FFFF" />
-  <Label id="header" translation="[160,55]" width="1000" height="55" font="font:LargeBoldSystemFont" text="DRAQUINAFLIX" color="0xFFFFFFFF" />
+  <Label id="brand" translation="[160,24]" width="440" height="30" font="font:MediumBoldSystemFont" text="Draquinhaflix  •  MIAU" color="0xDFC9FFFF" />
+  <Label id="header" translation="[160,55]" width="1000" height="55" font="font:LargeBoldSystemFont" text="Draquinhaflix" color="0xFFFFFFFF" />
   <Label id="hint" translation="[60,105]" width="1120" height="50" text="OK: selecionar   •   Voltar: menu anterior" />
+  <Label id="activeFilters" translation="[65,136]" width="1145" height="28" color="0xD9BAFFFF" font="font:SmallSystemFont" visible="false" />
   <LabelList id="list" translation="[55,160]" itemSize="[790,55]" numRows="9" vertFocusAnimationStyle="fixedFocusWrap" />
-  <PosterGrid id="grid" translation="[65,165]" basePosterSize="[160,230]" itemSpacing="[35,65]" numColumns="6" numRows="2" caption1NumLines="1" caption2NumLines="1" loadingBitmapUri="pkg:/images/placeholder.png" failedBitmapUri="pkg:/images/placeholder.png" visible="false" />
+  <PosterGrid id="grid" translation="[65,165]" basePosterSize="[160,230]" itemSpacing="[35,65]" numColumns="6" numRows="2" caption1NumLines="1" caption2NumLines="1" focusBitmapBlendColor="0xD9BAFFFF" loadingBitmapUri="pkg:/images/placeholder.png" failedBitmapUri="pkg:/images/placeholder.png" visible="false" />
   <Poster id="poster" translation="[900,175]" width="280" height="420" loadDisplayMode="scaleToFit" />
   <Label id="message" translation="[60,650]" width="1150" height="45" />
-  <Label id="synopsis" translation="[65,460]" width="790" height="175" wrap="true" visible="false" />
+  <FrostDetailPanel id="detailPanel" visible="false" />
   <Timer id="tmdbTimer" duration="15" repeat="true" />
   <Label id="storage" translation="[720,108]" width="500" height="35" horizAlign="right" font="font:SmallSystemFont" />
   <Timer id="storageTimer" duration="60" repeat="true" />

@@ -4,6 +4,7 @@ No catalogue/importer changes. Use only torrents you are entitled to share.
 TorrServer is a dedicated, loopback-only instance; qBittorrent remains independent.
 """
 import collections
+import ctypes
 import hashlib
 import json
 import math
@@ -22,9 +23,11 @@ from contextlib import closing
 import player
 import organizacao_torrent
 import reserva_streaming
+from torrent_hls import playlist_inicio
 
 ROOT = Path(__file__).resolve().parent
 CONFIG = ROOT / 'minhaflix_streaming.json'
+TORRSERVER_LOCAL = ROOT / '.torrserver-minhaflix'
 LOG = ROOT / 'minhaflix_streaming_metricas.jsonl'
 LOCK = threading.RLock()
 LOG_LOCK = threading.Lock()
@@ -37,6 +40,83 @@ DEFAULTS = {'engine': 'qbittorrent', 'port': 8091, 'reserve_seconds': 90,
             'adaptive_buffer': False, 'direct_play': False, 'encoder': 'cpu',
             'segment_seconds': 6, 'metadata_timeout': 180, 'probe_timeout': 120,
             'amf_bitrate': '6M'}
+
+
+def executar_vinculado(cmd, pasta):
+    """O Windows encerra o filho quando o servidor perde o handle do job."""
+    from ctypes import wintypes as w
+
+    class LimitesBasicos(ctypes.Structure):
+        _fields_ = [('ProcessUserTime', ctypes.c_longlong), ('JobUserTime', ctypes.c_longlong),
+                    ('Flags', w.DWORD), ('MinWorkingSet', ctypes.c_size_t),
+                    ('MaxWorkingSet', ctypes.c_size_t), ('ActiveProcesses', w.DWORD),
+                    ('Affinity', ctypes.c_size_t), ('Priority', w.DWORD), ('Scheduling', w.DWORD)]
+
+    class LimitesEstendidos(ctypes.Structure):
+        _fields_ = [('Basicos', LimitesBasicos), ('IoCounters', ctypes.c_ulonglong * 6),
+                    ('ProcessMemory', ctypes.c_size_t), ('JobMemory', ctypes.c_size_t),
+                    ('PeakProcessMemory', ctypes.c_size_t), ('PeakJobMemory', ctypes.c_size_t)]
+
+    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+    kernel.CreateJobObjectW.argtypes = [ctypes.c_void_p, w.LPCWSTR]
+    kernel.CreateJobObjectW.restype = w.HANDLE
+    kernel.SetInformationJobObject.argtypes = [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD]
+    kernel.AssignProcessToJobObject.argtypes = [w.HANDLE, w.HANDLE]
+    kernel.CloseHandle.argtypes = [w.HANDLE]
+    handle = kernel.CreateJobObjectW(None, None)
+    if not handle:
+        raise ctypes.WinError(ctypes.get_last_error())
+    proc = None
+    try:
+        limites = LimitesEstendidos()
+        limites.Basicos.Flags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        if not kernel.SetInformationJobObject(handle, 9, ctypes.byref(limites), ctypes.sizeof(limites)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        proc = subprocess.Popen(cmd, cwd=pasta, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL, creationflags=FLAGS)
+        if not kernel.AssignProcessToJobObject(handle, int(proc._handle)):
+            raise ctypes.WinError(ctypes.get_last_error())
+    except BaseException:
+        kernel.CloseHandle(handle)
+        if proc and proc.poll() is None:
+            proc.terminate()
+            proc.wait(timeout=5)
+        raise
+    return proc, lambda: kernel.CloseHandle(handle)
+
+
+def iniciar_local():
+    if os.name != 'nt':
+        return None
+    cfg = settings()
+    if cfg['engine'] != 'torrserver':
+        return None
+    porta = cfg['port']
+    try:
+        if isinstance(api(porta, 'list', timeout=1), list):
+            return None  # A instância já aberta tem outro responsável pelo encerramento.
+    except (OSError, ValueError):
+        pass
+    exe = TORRSERVER_LOCAL / 'TorrServer.exe'
+    if not exe.is_file():
+        raise FileNotFoundError(f'Executável do TorrServer ausente em {exe}')
+    dados = TORRSERVER_LOCAL / 'data'
+    dados.mkdir(exist_ok=True)
+    proc, encerrar = executar_vinculado([str(exe), '--ip', '127.0.0.1', '--port', str(porta),
+                                          '--path', str(dados), '--logpath', str(dados / 'torrserver.log')],
+                                         TORRSERVER_LOCAL)
+    try:
+        ate = time.monotonic() + 8
+        while proc.poll() is None and time.monotonic() < ate:
+            try:
+                if isinstance(api(porta, 'list', timeout=1), list):
+                    return encerrar
+            except (OSError, ValueError):
+                time.sleep(.25)
+        raise RuntimeError(f'TorrServer não respondeu na porta local {porta}.')
+    except BaseException:
+        encerrar()
+        raise
 
 
 def settings():
@@ -394,8 +474,8 @@ def worker(job):
         context = {'id': vid, 'titulo': item.get('nome', ''), 'pagina': item.get('pagina', ''),
                    'fonte': item.get('fonte', ''), 'imagem': item.get('imagem', ''),
                    'episodio': (f'S{ep[0]:02d}E{ep[1]:02d}' if ep else item.get('episodio', '')), 'arquivo': PureWindowsPath(f['path']).name,
-                   'hash': s['original'], 'historico': hist, 'temporario': True, 'streaming': True}
-        update(job, video=context, position=max(0, float((hist or {}).get('posicao', 0))))
+                   'hash': s['original'], 'historico': hist if s.get('retomar', True) else None, 'temporario': True, 'streaming': True}
+        update(job, video=context, position=max(0, float((context['historico'] or {}).get('posicao', 0))))
         event(s, 'probe_started')
         meta = probe(job)
         video, audio, audios = select_streams(meta, item)
@@ -514,7 +594,7 @@ def serving_event(job):
     event(job['session'], 'first_media_request', mode=job['mode'])
 
 
-def serve_hls(handler, path):
+def serve_hls(handler, path, inicio=0):
     m = re.fullmatch(r'/ts-hls/([0-9a-f]{32})/([0-9a-f]{64})/(playlist\.m3u8|segment-\d{6}\.ts)', path)
     if not m:
         return handler.reply(404, 'Não encontrado')
@@ -526,6 +606,9 @@ def serve_hls(handler, path):
         return handler.reply(404, 'Sessão não disponível')
     file = job['folder'] / name
     try:
+        if name.endswith('.m3u8'):
+            return handler.reply(200, playlist_inicio(file.read_bytes(),inicio).decode('utf-8'),
+                                 'application/vnd.apple.mpegurl')
         with file.open('rb') as f:
             size = os.fstat(f.fileno()).st_size
             if name.endswith('.ts'):

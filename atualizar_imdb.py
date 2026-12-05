@@ -24,6 +24,10 @@ def atualizar_notas():
   c.execute('CREATE TABLE IF NOT EXISTS atualizacao_estado(chave TEXT PRIMARY KEY, valor REAL NOT NULL)')
   c.execute("INSERT OR REPLACE INTO atualizacao_estado VALUES ('notas',?)",(time.time(),));c.commit()
  log('Notas IMDb importadas:',total)
+ try:
+  economizado=imdb_dados.compactar_se_necessario()
+  if economizado:log(f'Banco IMDb compactado: {economizado/1024**2:.1f} MiB recuperados.')
+ except (OSError,sqlite3.Error) as exc:log('Compactação IMDb adiada:',str(exc)[:160])
 def localizar(d):
  titulo=d.get('titulo') or '';tipo=d.get('tipo');data=d.get('data') or ''
  if not titulo or tipo not in ('movie','tv'):return None
@@ -52,15 +56,17 @@ def main():
   if time.time()>=next_update:
    try:atualizar_notas();next_update=time.time()+7*86400
    except Exception as e:log('Erro ao atualizar notas:',type(e).__name__,str(e)[:200]);next_update=time.time()+3600
-  with closing(sqlite3.connect(tmdb_dados.DB,timeout=30)) as c:rows=c.execute('SELECT pagina,dados FROM titulos').fetchall()
   with closing(imdb_dados.db()) as c:done={p:t for p,t in c.execute('SELECT pagina,titulo FROM vinculos')}
   pending=[]
-  for page,raw in rows:
-   try:d=json.loads(raw)
-   except ValueError:continue
-   if d.get('estado')!='pronto':continue
-   fingerprint=json.dumps([d.get('titulo'),d.get('tipo'),d.get('data')],ensure_ascii=False)
-   if done.get(page)!=fingerprint:pending.append((page,d,fingerprint))
+  with closing(sqlite3.connect(tmdb_dados.DB,timeout=30)) as c:
+   for page,raw in c.execute('SELECT pagina,dados FROM titulos'):
+    try:d=json.loads(raw)
+    except ValueError:continue
+    if d.get('estado')!='pronto':continue
+    campos={k:d.get(k) for k in ('titulo','tipo','data')}
+    fingerprint=json.dumps(list(campos.values()),ensure_ascii=False)
+    if done.get(page)!=fingerprint:pending.append((page,campos,fingerprint))
+  del done
   log('Títulos aguardando identificação:',len(pending))
   for page,d,fp in pending:
    if time.time()>=next_update:break

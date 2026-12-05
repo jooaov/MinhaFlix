@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptado de Moonfin for Roku, FrostItemDetails.xml, GPL-2.0.
+     https://github.com/Moonfin-Client/Roku/blob/0a5d76417db3f96b040193eec0c83c5a0c1bb72e/components/details/FrostItemDetails.xml
+     Consulte LICENSE-Moonfin.txt. A ficha foi ajustada à resolução HD e ao foco da Draquinhaflix. -->
+<component name="FrostDetailPanel" extends="Group">
+    <children>
+        <Group id="frostStage">
+            <Group id="frostWindow" translation="[60, 148]">
+                <Poster id="frostWindowGlass" uri="pkg:/images/frost/window.9.png" width="1160" height="389" blendColor="0x3C2C54FF" />
+                <Group id="frostArt" clippingRect="[0,0,1160,389]">
+                    <Poster id="frostArtImage" width="1160" height="389" loadWidth="832" loadDisplayMode="scaleToZoom" />
+                    <Poster id="frostFadeUp" uri="pkg:/images/frost/fade_up.webp" width="1160" height="389" blendColor="0x21182FFF" loadDisplayMode="scaleToFill" />
+                    <Poster id="frostFadeRight" uri="pkg:/images/frost/fade_right.webp" width="1160" height="389" blendColor="0x21182FFF" loadDisplayMode="scaleToFill" />
+                </Group>
+                <Poster id="frostWindowRim" uri="pkg:/images/frost/window_rim.9.png" width="1160" height="389" blendColor="0x9D80C1FF" />
+                <Group id="frostOverview" translation="[36, 104]">
+                    <Label id="detailKind" width="675" height="30" color="0xD9BAFFFF" />
+                    <Label id="detailTitle" translation="[0, 34]" width="730" height="58" font="font:LargeBoldSystemFont" />
+                    <Label id="detailMeta" translation="[0, 96]" width="690" height="33" color="0xE6D8F3FF" />
+                    <Label id="synopsis" translation="[0, 136]" width="690" height="91" maxLines="3" wrap="true" />
+                    <Group id="frostStatus" translation="[0, 237]">
+                        <Label id="detailStatus" width="740" height="32" font="font:SmallSystemFont" color="0xD9BAFFFF" />
+                    </Group>
+                </Group>
+            </Group>
+            <Group id="frostToolbar" translation="[60, 552]">
+                <Poster id="frostToolbarGlass" uri="pkg:/images/frost/toolbar.9.png" width="1160" height="77" blendColor="0x352747FF">
+                    <Poster id="frostToolbarRim" uri="pkg:/images/frost/toolbar_rim.9.png" width="1160" height="77" blendColor="0x9D80C1FF" />
+                </Poster>
+                <ButtonGroup id="detailActions" translation="[20,8]" layoutDirection="horiz" itemSpacings="[12,12]" buttonHeight="61" />
+            </Group>
+        </Group>
+    </children>
+</component>

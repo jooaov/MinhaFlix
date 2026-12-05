@@ -32,7 +32,12 @@ class Ponte:
     self.end_headers()
     try:
      while start<=end and not ponte.fechando.is_set() and not ponte.stop.is_set():
-      block=ponte.ler(start,min(end,start+BLOCO-1))
+      # Alguns provedores só atendem intervalos alinhados e de tamanho fixo.
+      # Busque um bloco inteiro e entregue apenas a parte solicitada.
+      alinhado=(start//BLOCO)*BLOCO
+      limite=min(alinhado+BLOCO-1,ponte.size-1)
+      dados=ponte.ler(alinhado,limite)
+      block=dados[start-alinhado:min(end-alinhado+1,len(dados))]
       if not block:break
       self.wfile.write(block);start+=len(block)
     except (OSError,RuntimeError):self.close_connection=True

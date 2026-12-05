@@ -23,6 +23,28 @@ def db():
     c.execute('CREATE TABLE IF NOT EXISTS convertidos(id TEXT PRIMARY KEY, hash TEXT NOT NULL, original TEXT NOT NULL, convertido TEXT NOT NULL)')
     return c
 
+def limpar_cache_legado(alvo=None):
+    """Remove apenas MP4s antigos do formato de cache descontinuado."""
+    raiz=CACHE.resolve()
+    if not raiz.is_dir():return 0
+    candidatos=[Path(alvo)] if alvo is not None else raiz.glob('*.mp4')
+    with closing(db()) as c:
+        protegidos={Path(p).resolve() for row in c.execute('SELECT original,convertido FROM convertidos') for p in row if p}
+    with LOCK:
+        protegidos.update(Path(v['path']).resolve() for v in VIDEOS.values() if v.get('path'))
+    minimo=time.time()-86400
+    removidos=0
+    for p in candidatos:
+        try:
+            if p.is_symlink() or not re.fullmatch(r'[0-9a-f]{64}\.mp4',p.name):continue
+            p=p.resolve()
+            if p.parent!=raiz or p in protegidos or not p.is_file() or p.stat().st_mtime>=minimo:continue
+            p.unlink()
+            removidos+=1
+        except OSError:
+            continue
+    return removidos
+
 def biblioteca(itens, torrents, arquivos):
     por_hash={}
     for x in itens:
@@ -58,7 +80,7 @@ def biblioteca(itens, torrents, arquivos):
             original_path=Path(original).resolve();converted_path=Path(converted).resolve()
             if original_path.is_relative_to(base) and converted_path.is_relative_to(base) and converted_path.is_file():paths.append(original_path)
         paths=sorted(set(paths),key=lambda p:str(p).casefold())
-        tipo=item.get('tipo') or tmdb_dados.resultado(item.get('pagina','')).get('tipo') or catalogo_grupos.tipo(item)
+        tipo=item.get('tipo') or tmdb_dados.resumo(item.get('pagina','')).get('tipo') or catalogo_grupos.tipo(item)
         if tipo=='movie' and paths:
             paths=[max(paths,key=lambda p:p.stat().st_size if p.is_file() else 0)]
         for p in paths:

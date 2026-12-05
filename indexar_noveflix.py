@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 DB=ROOT/'noveflix_catalogo.sqlite3'
 BASE='https://noveflix.lol/'
-AGENT='Mozilla/5.0 (Draquinaflix catalogue)'
+AGENT='Mozilla/5.0 (Draquinhaflix catalogue)'
 LAST=0.
 def obter(url,data=None,referer=None):
  global LAST

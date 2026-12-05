@@ -1,11 +1,11 @@
-"""Inicia a Draquinaflix e abre o site local no navegador padrão."""
+"""Inicia a Draquinhaflix e abre o site local no navegador padrão."""
 import ctypes, os, socket, subprocess, sys, time, urllib.request, webbrowser
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 FLAGS=getattr(subprocess,'CREATE_NO_WINDOW',0)
 
 def aviso(texto):
- ctypes.windll.user32.MessageBoxW(None,texto,'Draquinaflix',0x40)
+ ctypes.windll.user32.MessageBoxW(None,texto,'Draquinhaflix',0x40)
 
 def endereco():
  with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as sock:
@@ -13,7 +13,7 @@ def endereco():
 
 def ativo(url):
  try:
-  with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=2) as r:return r.status==200 and b'Draquinaflix' in r.read(65536)
+  with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=2) as r:return r.status==200 and b'/draquina-gatos.jpg' in r.read(65536)
  except (OSError,ValueError):return False
 
 def iniciar_bandeja():

@@ -7,6 +7,8 @@ config='function serverBase() as string\n return "http://192.168.0.8:8765"\nend 
 (root/'components'/'config.brs').write_text(config,encoding='utf8')
 out=Path(r'D:\torrents\catalogo_roku.zip')
 with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as z:
- for name in ['manifest','source/main.brs','components/RequestTask.xml','components/RequestTask.brs','components/CatalogScene.xml','components/CatalogScene.brs','components/config.brs','images/placeholder.png','images/tmdb.png','images/draquina.jpg','images/icon_hd.jpg','images/icon_focus.jpg']:
+ for name in ['manifest','source/main.brs','components/RequestTask.xml','components/RequestTask.brs','components/CatalogScene.xml','components/FrostDetailPanel.xml','LICENSE-Moonfin.txt','components/CatalogScene.brs','components/config.brs','images/placeholder.png','images/tmdb.png','images/draquina.jpg','images/icon_hd.jpg','images/icon_focus.jpg']:
   z.write(root/name,name)
+ for asset in sorted((root/'images'/'frost').glob('*')):
+  z.write(asset,asset.relative_to(root).as_posix())
 print('Pacote criado:',out)

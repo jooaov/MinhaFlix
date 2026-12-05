@@ -1,7 +1,7 @@
-title=Draquinaflix
+title=Draquinhaflix
 major_version=1
 minor_version=0
-build_version=00009
+build_version=00017
 ui_resolutions=hd
 mm_icon_focus_hd=pkg:/images/icon_hd.jpg
 mm_icon_focus_fhd=pkg:/images/icon_focus.jpg

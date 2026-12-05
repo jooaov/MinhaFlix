@@ -16,7 +16,7 @@ def fetch(url):
  global ULTIMA
  delay=INTERVALO-(time.monotonic()-ULTIMA)
  if delay>0:time.sleep(delay)
- ULTIMA=time.monotonic();req=urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0 (Draquinaflix catalogue)'})
+ ULTIMA=time.monotonic();req=urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0 (Draquinhaflix catalogue)'})
  with urllib.request.urlopen(req,timeout=30) as r:
   b=r.read(4_000_001)
   if len(b)>4_000_000:raise ValueError('Página muito grande')

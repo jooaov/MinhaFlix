@@ -81,7 +81,7 @@ def executar():
 
 def mostrar(icon,item):
     link=endereco()
-    ctypes.windll.user32.MessageBoxW(None,link or 'O servidor está iniciando. Tente novamente em alguns segundos.','Endereço do catálogo',0x40)
+    ctypes.windll.user32.MessageBoxW(None,link or 'O servidor está iniciando. Tente novamente em alguns segundos.','Endereço da Draquinhaflix',0x40)
 
 def abrir(icon,item):
     link=endereco()
@@ -123,9 +123,9 @@ def reiniciar(icon,item):
 
 imagem=Image.new('RGBA',(64,64),(25,27,35,255)); d=ImageDraw.Draw(imagem)
 d.rounded_rectangle((3,3,61,61),radius=13,fill=(205,37,65,255));d.polygon([(25,16),(25,48),(47,32)],fill='white')
-menu=pystray.Menu(pystray.MenuItem('Abrir catálogo',abrir,default=True),pystray.MenuItem('Mostrar endereço',mostrar),pystray.MenuItem('Reiniciar servidor',reiniciar),pystray.MenuItem('Encerrar servidor',sair))
+menu=pystray.Menu(pystray.MenuItem('Abrir Draquinhaflix',abrir,default=True),pystray.MenuItem('Mostrar endereço',mostrar),pystray.MenuItem('Reiniciar servidor',reiniciar),pystray.MenuItem('Encerrar servidor',sair))
 threading.Thread(target=executar,daemon=True).start()
-pystray.Icon('CatalogoTorrents',imagem,'Catálogo de torrents',menu).run()
+pystray.Icon('CatalogoTorrents',imagem,'Draquinhaflix',menu).run()
 parar.set()
 if processo and processo.poll() is None:
     processo.terminate()

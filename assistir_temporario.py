@@ -47,7 +47,7 @@ def torrents():return json.loads(qbit('torrents/info'))
 
 def com_hash(h):return next((t for t in torrents() if t.get('hash','').lower()==h),None)
 
-def iniciar(item, experimental=False, episodio_alvo=None):
+def iniciar(item, experimental=False, episodio_alvo=None, retomar=True):
  if not item or item.get('animefire_titulo'):raise ValueError('Escolha um episódio ou uma fonte para assistir.')
  if episodio_alvo is not None and (not isinstance(episodio_alvo,list) or len(episodio_alvo)!=2 or any(type(n)!=int or not 1<=n<=999 for n in episodio_alvo)):raise ValueError('Episódio inválido.')
  original=item['hash']
@@ -57,7 +57,7 @@ def iniciar(item, experimental=False, episodio_alvo=None):
   with closing(db()) as c:rows=c.execute('SELECT dados FROM sessoes').fetchall()
   if any(json.loads(r[0]).get('original')==original for r in rows):raise ValueError('Este título já está aberto em outra sessão temporária.')
   sid=secrets.token_hex(16);folder=pasta(sid);folder.mkdir(parents=True,exist_ok=False)
-  s={'id':sid,'item':item,'original':original,'direto':bool(item.get('direto')),'proprio':False,'criado':time.time(),'experimental':bool(experimental),'episodio_alvo':episodio_alvo}
+  s={'id':sid,'item':item,'original':original,'direto':bool(item.get('direto')),'proprio':False,'criado':time.time(),'experimental':bool(experimental),'episodio_alvo':episodio_alvo,'retomar':retomar}
   gravar(s)
   ts_stream.event(s, 'start', experimental=bool(experimental), direct_source=s['direto'], titulo=item.get('nome',''), episodio=item.get('episodio',''), fonte=item.get('fonte',''), provedor=item.get('provedor',''))
   try:
@@ -73,7 +73,7 @@ def iniciar(item, experimental=False, episodio_alvo=None):
     existing=com_hash(original)
     pacote=experimental and (organizacao_torrent.pacote(item) or episodio_alvo is not None)
     if pacote:
-     if not ts_stream.begin(s,folder,CTX['corrigir'](item['link']),gravar):raise ValueError('Para streaming de episódios de um pacote, ative o TorrServer experimental.')
+     if not ts_stream.begin(s,folder,CTX['corrigir'](item['link']),gravar):raise ValueError('A reprodução dos episódios deste pacote precisa do TorrServer ativo.')
     elif existing:
      s['existente']=True
      if experimental and existing.get('progress',0)<1 and not existing.get('seq_dl',False):
@@ -153,6 +153,8 @@ def status(sid):
    if not s.get('encerrando'):
     modo='streaming' if s.get('experimental') else 'assistir'
     ids={v['id'] for v in result.get('videos',[])+result.get('videos_disponiveis',[]) if isinstance(v.get('id'),str)}
+    if not s.get('retomar',True):
+     for v in result.get('videos',[])+result.get('videos_disponiveis',[]):v['historico']=None
     if ids:
      anterior=MODOS_SESSAO.get(sid)
      if anterior:ids.update(anterior[1])
@@ -163,6 +165,7 @@ def proximo(sid,direcao=1):
  with LOCK:
   s=carregar(sid)
   if s.get('encerrando') or s.get('engine')!='torrserver':raise ValueError('Próximo episódio indisponível nesta sessão.')
+  s['retomar']=False
   ts_stream.proximo(s,gravar,direcao)
   return {'ok':True}
 
@@ -186,7 +189,7 @@ def _status_sem_modo(sid):
   progresso=state.get('progress',0)
   if s.get('experimental') and not op:
    preview_item=dict(item if s.get('existente') else temp,history_hash=item['hash'])
-   op=anime.previews([preview_item],player)
+   op=anime.previews([preview_item],player,s.get('retomar',True))
   eta=estimativa_direta(sid,progresso,state.get('state')) if not op else None
   mensagem=f'Preparando uma reserva de {reserva_streaming.ler()} segundos para o streaming.' if s.get('experimental') and not op else ''
   return {'estado':'pronto' if op else 'preparando','progresso':progresso,'mensagem':mensagem,'tempo_restante_segundos':eta,'videos':[remap_direct(v,item) for v in op]}
@@ -197,7 +200,7 @@ def _status_sem_modo(sid):
  if s.get('experimental') and item.get('tipo')!='movie':
   files=json.loads(qbit('torrents/files?'+urllib.parse.urlencode({'hash':s['original']})))
   if sum(1 for f in files if Path(f.get('name','')).suffix.lower() in player.EXT)>1:
-   return {'estado':'erro','mensagem':'Streaming experimental indisponível para torrents com vários vídeos de série. Baixe no PC para organizar os episódios.'}
+   return {'estado':'erro','mensagem':'A reprodução durante o download está indisponível para este pacote. Baixe no PC para organizar os episódios.'}
  if progresso>=1:
   def arquivos(h):return json.loads(qbit('torrents/files?'+urllib.parse.urlencode({'hash':h})))
   files=arquivos(s['original'])
@@ -215,10 +218,10 @@ def _status_sem_modo(sid):
  else:
   op=[]
   if s.get('experimental'):
-   op=CTX['streams'](t,item,True)
+   op=CTX['streams'](t,item,True,s.get('retomar',True))
    if not op and torrent_hls.erro(s['original']):
     mensagem='Este formato não iniciou o streaming; aguardando o download completo.'
-   else:mensagem=f'Streaming experimental: preparando uma reserva de {reserva_streaming.ler()} segundos.'
+   else:mensagem=f'Preparando uma reserva de {reserva_streaming.ler()} segundos.'
   if 'meta' in estado_torrent:
    mensagem='Buscando informações do torrent; '+str(fontes)+' fonte(s) conectada(s).'
   elif not fontes and not t.get('num_leechs',0):

@@ -1,4 +1,4 @@
-# Draquinaflix
+# Draquinhaflix
 
 Catálogo pessoal para PC, telefone e Roku, com metadados TMDB, importadores, qBittorrent e downloads diretos.
 
@@ -24,7 +24,7 @@ O projeto utiliza Python, FFmpeg e as dependências indicadas pelos imports. A i
 
 ## Iniciar no Windows
 
-No computador configurado, abra o atalho **Draquinaflix** na área de trabalho para iniciar o servidor e abrir o site. O servidor usa as credenciais locais já configuradas para a interface web do qBittorrent. Se ainda não foram configuradas, execute `abrir_catalogo.bat` para informá-las. O servidor e o computador precisam permanecer ligados enquanto o site ou o app Roku estiverem em uso.
+No computador configurado, abra o atalho **Draquinhaflix** na área de trabalho para iniciar o servidor e abrir o site. O servidor usa as credenciais locais já configuradas para a interface web do qBittorrent. Se ainda não foram configuradas, execute `abrir_catalogo.bat` para informá-las. O servidor e o computador precisam permanecer ligados enquanto o site ou o app Roku estiverem em uso.
 
 O endereço no Roku é configurado localmente ao gerar o pacote; ajuste `gerar_roku.py` se o IP do servidor mudar. As credenciais do TMDB e do SubDL são armazenadas localmente e não acompanham o repositório.
 

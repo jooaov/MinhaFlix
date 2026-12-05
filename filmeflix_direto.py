@@ -4,6 +4,7 @@ from pathlib import Path
 import filmeflix_extrator as extrator
 import coletar_filmeflix as catalogo
 import abyss_browser
+import redecanais_player
 ROOT=Path(__file__).resolve().parent
 INDEX=ROOT/'filmeflix_teste.json'
 
@@ -62,10 +63,11 @@ def localizar_id(ident):return localizar(ident)
 def localizar_hash(ident):return localizar(ident,True)
 
 def destino(item,base):
- nome=re.sub(r'[<>:"/\\|?*\x00-\x1f]','_',item['nome']).strip(' .')[:90] or 'FilmeFlix'
+ pasta='RedeCanais' if item.get('redecanais_url') else 'FilmeFlix'
+ nome=re.sub(r'[<>:"/\\|?*\x00-\x1f]','_',item['nome']).strip(' .')[:90] or pasta
  if item['temporada']:
-  return Path(base)/'FilmeFlix'/nome/f"{nome} - S{item['temporada']:02}E{item['numero']:03}.mp4"
- return Path(base)/'FilmeFlix'/nome/(nome+'.mp4')
+  return Path(base)/pasta/nome/f"{nome} - S{item['temporada']:02}E{item['numero']:03}.mp4"
+ return Path(base)/pasta/nome/(nome+'.mp4')
 
 def verificar_segmentos(url,lines,headers,stop):
  segmentos=[urllib.parse.urljoin(url,x.strip()) for x in lines if x.strip() and not x.startswith('#')]
@@ -85,16 +87,20 @@ def verificar_segmentos(url,lines,headers,stop):
 def tarefa(item,base,stop,shared):
  h=item['hash'];work=ROOT/'player_cache'/'animefire'/h;out=destino(item,base);tmp=None;ponte=None
  try:
-  options=extrator.opcoes(item['filmeflix_url']);stream=None;erro_fonte=None
+  rc=item.get('redecanais_url')
+  options=[None] if rc else extrator.opcoes(item['filmeflix_url'])
+  stream=None;erro_fonte=None
   if item.get('filmeflix_player'):
    options=[o for o in options if o.get('numero')==item['filmeflix_player']]
    if not options:raise ValueError('Este player não está mais disponível nesta página; atualize as fontes do título.')
   for option in options:
    try:
-    candidato=extrator.fonte(item['filmeflix_url'],option)
+    if stop.is_set():raise InterruptedError()
+    candidato=(redecanais_player.resolver(rc,item['redecanais_post'],item['redecanais_tipo'])
+               if rc else extrator.fonte(item['filmeflix_url'],option))
     if item.get('provedor') and candidato.get('provedor')!=item['provedor']:raise ValueError('O player mudou nesta página; atualize as fontes do título.')
     if candidato.get('provedor')=='AbyssPlayer':
-     ponte=abyss_browser.Ponte(item['filmeflix_url'],candidato['embed'],stop);u=ponte.url
+     ponte=abyss_browser.Ponte(candidato.get('pagina') or item['filmeflix_url'],candidato['embed'],stop);u=ponte.url
      probe=subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','json',u],capture_output=True,timeout=45,creationflags=0x08000000 if os.name=='nt' else 0,check=True)
      duration=float(json.loads(probe.stdout)['format']['duration'])
      if duration<=0:raise ValueError('Duração do vídeo indisponível.')
@@ -114,6 +120,7 @@ def tarefa(item,base,stop,shared):
     if ponte:ponte.close();ponte=None
     if erro_fonte is None or isinstance(exc,RuntimeError):erro_fonte=exc
   if not stream:
+   if rc and erro_fonte:raise erro_fonte
    if erro_fonte and 'não entrega' in str(erro_fonte):raise erro_fonte
    raise ValueError('Nenhum servidor de vídeo suportado e disponível para este episódio.')
   work.mkdir(parents=True,exist_ok=True);out.parent.mkdir(parents=True,exist_ok=True)
@@ -146,12 +153,10 @@ def tarefa(item,base,stop,shared):
   if proc.returncode:raise RuntimeError('Falha ao baixar a transmissão.')
   if stop.is_set():raise InterruptedError()
   if item.get('stream_experimental'):
-   cmd=['ffmpeg','-nostdin','-y','-v','error','-allowed_extensions','ALL','-protocol_whitelist','file,crypto,data','-i',str(work/'local.m3u8'),'-c','copy','-movflags','+faststart',str(tmp)]
-   proc=subprocess.Popen(cmd,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=0x08000000 if os.name=='nt' else 0)
-   while proc.poll() is None:
-    if stop.wait(.5):proc.terminate();proc.wait(timeout=10);raise InterruptedError()
-   if proc.returncode:raise RuntimeError('Falha ao preparar o arquivo final.')
-   if stop.is_set():raise InterruptedError()
+   # O player temporário já usa os segmentos HLS até o fim da sessão.
+   # Remuxar para MP4 aqui duplicaria o espaço ocupado no disco.
+   shared.salvar(h,'hlsReady',1)
+   return
   partial=out.with_suffix('.mp4.part');shutil.copyfile(tmp,partial)
   if out.exists():partial.unlink();raise ValueError('Arquivo de destino já existe.')
   os.rename(partial,out);shared.salvar(h,'complete',1)

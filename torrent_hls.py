@@ -1,10 +1,22 @@
 """Gera HLS a partir de trechos verificados de um torrent MKV."""
-import json,os,re,shutil,subprocess,threading,time
+import json,math,os,re,shutil,subprocess,threading,time
 from pathlib import Path
 import torrent_stream
 import reserva_streaming
 LOCK=threading.RLock(); JOBS={}; CTX={}
 RESERVA_SEGUNDOS=90
+
+def playlist_inicio(data,inicio=0):
+ try:segundos=float(inicio)
+ except (TypeError,ValueError):segundos=0
+ if not math.isfinite(segundos) or segundos<0:segundos=0
+ lines=data.splitlines(keepends=True)
+ if lines and lines[0].strip()==b'#EXTM3U':
+  lines=[line for line in lines if not line.startswith(b'#EXT-X-START:')]
+  offset=f'{segundos:.3f}'.rstrip('0').rstrip('.')
+  lines.insert(1,f'#EXT-X-START:TIME-OFFSET={offset},PRECISE=YES\n'.encode('ascii'))
+  return b''.join(lines)
+ return data
 
 def reserva_suficiente(segundos,position=0,completo=False):
  return segundos >= max(0,float(position or 0))+reserva_streaming.ler() or (completo and segundos>0)
