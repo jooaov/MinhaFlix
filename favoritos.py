@@ -1,4 +1,4 @@
-"""Favoritos persistentes compartilhados pelo site de PC e telefone."""
+"""Favoritos persistentes compartilhados pelo site e pela Roku."""
 import sqlite3,time
 from contextlib import closing
 from pathlib import Path
@@ -11,6 +11,13 @@ def conectar():
 
 def paginas():
     with closing(conectar()) as c:return {row[0] for row in c.execute('SELECT pagina FROM favoritos')}
+
+def datas():
+    with closing(conectar()) as c:
+        return dict(c.execute('SELECT pagina,adicionado FROM favoritos'))
+
+def adicionado_em(grupo, guardadas):
+    return max((guardadas[x['pagina']] for x in grupo if x.get('pagina') in guardadas), default=None)
 
 def contem(grupo,guardadas):
     return any(x.get('pagina') in guardadas for x in grupo)

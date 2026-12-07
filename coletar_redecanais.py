@@ -74,6 +74,9 @@ def db():
         CREATE TABLE IF NOT EXISTS rc_video_verificado(
           url TEXT PRIMARY KEY, post TEXT NOT NULL, ok INTEGER NOT NULL,
           atualizado REAL NOT NULL, erro TEXT NOT NULL DEFAULT '');
+        CREATE TABLE IF NOT EXISTS rc_fila_abyss(
+          url TEXT NOT NULL, post TEXT NOT NULL, proxima REAL NOT NULL DEFAULT 0,
+          PRIMARY KEY(url,post));
         CREATE TABLE IF NOT EXISTS rc_video_segunda_tentativa(
           url TEXT NOT NULL, post TEXT NOT NULL, PRIMARY KEY(url, post));
         CREATE TABLE IF NOT EXISTS config(chave TEXT PRIMARY KEY, valor TEXT NOT NULL);

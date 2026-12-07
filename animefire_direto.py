@@ -5,6 +5,7 @@ from pathlib import Path
 from contextlib import closing
 import animefire_catalogo as catalogo
 import filmeflix_direto
+import embedy_direto
 import redecanais_direto
 import torrent_hls
 
@@ -52,6 +53,8 @@ def episodios_pagina(pagina):
  return [o for e in eps for o in opcoes(title,e)]
 
 def localizar_id(item_id):
+ found=embedy_direto.localizar(item_id)
+ if found:return found
  found=redecanais_direto.localizar(item_id)
  if found:return found
  found=filmeflix_direto.localizar_id(item_id)
@@ -64,6 +67,8 @@ def localizar_id(item_id):
  return next((x for x in episodios_pagina(PAGE) if x['id']==item_id),None)
 
 def localizar_hash(h):
+ found=embedy_direto.localizar(h,por_hash=True)
+ if found:return found
  found=redecanais_direto.localizar(h,por_hash=True)
  if found:return found
  found=filmeflix_direto.localizar_hash(h)
@@ -84,7 +89,11 @@ def listar():
   if black and black.get('total',0)>0:titles.append(black)
  items=[titulo_item(t) for t in titles]
  items.extend(filmeflix_direto.titulos())
+ titulos_embedy=embedy_direto.listar()
+ items.extend(titulos_embedy)
+ hashes_embedy={item['hash'] for item in titulos_embedy}
  for h in estado():
+  if h in hashes_embedy:continue
   item=localizar_hash(h)
   if item:items.append(item)
  return items
@@ -111,7 +120,7 @@ def obter(url):
    time.sleep(1+attempt*2)
 
 def destino(item,base):
- if item.get('filmeflix_url') or item.get('redecanais_url'):return filmeflix_direto.destino(item,base)
+ if item.get('filmeflix_url') or item.get('redecanais_url') or item.get('embedy_url'):return filmeflix_direto.destino(item,base)
  title=re.sub(r'[<>:"/\\|?*\x00-\x1f]','_',item['nome']).strip(' .')[:90] or 'Anime'
  if item.get('anime_id')!='lz78h__iYFA':title+=' ['+item['anime_id']+']'
  folder=Path(base)/'AnimeFire'/title
@@ -195,7 +204,7 @@ def iniciar(item,base):
   old=estado().get(h,{})
   stop=threading.Event();RUNNING[h]=stop
   salvar(h,'downloading',old.get('progress',0))
-  if item.get('filmeflix_url') or item.get('redecanais_url'):threading.Thread(target=filmeflix_direto.tarefa,args=(item,base,stop,__import__(__name__)),daemon=True).start()
+  if item.get('filmeflix_url') or item.get('redecanais_url') or item.get('embedy_url'):threading.Thread(target=filmeflix_direto.tarefa,args=(item,base,stop,__import__(__name__)),daemon=True).start()
   else:threading.Thread(target=tarefa,args=(item,base,stop),daemon=True).start()
 
 def controlar(item,base,acao):
@@ -274,5 +283,10 @@ def previews(items,player,retomar=True):
   historico_id=hashlib.sha256(('animefire\n'+x.get('history_hash',h)).encode()).hexdigest()
   if not reserva_local(work,(hist.get(historico_id) or {}).get('posicao',0) if retomar else 0):continue
   with player.LOCK:player.VIDEOS[vid]={'path':first,'base':work,'hash':h,'original':str(first),'direto':True}
-  result.append({'id':vid,'titulo':x['nome'],'pagina':x['pagina'],'fonte':x['fonte'],'imagem':x['imagem'],'episodio':x['episodio'],'arquivo':'Episódio em download.m3u8','hash':h,'historico':hist.get(vid),'direto':True,'streaming':True,'hls':True,'url':'/animefire/'+h+'/local.m3u8'})
+  preview={'id':vid,'titulo':x['nome'],'pagina':x['pagina'],'fonte':x['fonte'],'imagem':x['imagem'],'episodio':x['episodio'],'arquivo':'Episódio em download.m3u8','hash':h,'historico':hist.get(vid),'direto':True,'streaming':True,'hls':True,'url':'/animefire/'+h+'/local.m3u8'}
+  try:
+   duration=float((work/'duration.txt').read_text(encoding='ascii'))
+   if 0<duration<float('inf'):preview['duracao_total']=duration
+  except (OSError,ValueError):pass
+  result.append(preview)
  return result

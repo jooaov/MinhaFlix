@@ -48,7 +48,7 @@ def torrents():return json.loads(qbit('torrents/info'))
 def com_hash(h):return next((t for t in torrents() if t.get('hash','').lower()==h),None)
 
 def iniciar(item, experimental=False, episodio_alvo=None, retomar=True):
- if not item or item.get('animefire_titulo'):raise ValueError('Escolha um episódio ou uma fonte para assistir.')
+ if not item or item.get('animefire_titulo') or item.get('embedy_serie'):raise ValueError('Escolha um episódio ou uma fonte para assistir.')
  if episodio_alvo is not None and (not isinstance(episodio_alvo,list) or len(episodio_alvo)!=2 or any(type(n)!=int or not 1<=n<=999 for n in episodio_alvo)):raise ValueError('Episódio inválido.')
  original=item['hash']
  if not re.fullmatch('[0-9a-f]{40}',original or ''):raise ValueError('Esta fonte ainda não permite identificar o torrent para assistir em cache.')

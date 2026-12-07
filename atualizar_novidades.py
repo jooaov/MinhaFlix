@@ -1,4 +1,5 @@
 """Atualiza apenas filmes novos da seção Últimas Atualizações, após a carga inicial."""
+import importacoes
 import json, re, sqlite3, time
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlparse, urlencode
@@ -44,6 +45,7 @@ def registrar(texto):
     with LOG.open('a',encoding='utf8') as f: f.write(time.strftime('%Y-%m-%d %H:%M:%S ')+texto+'\n')
 
 def verificar():
+    if importacoes.pausada("planeta"):return False
     if not DB.exists(): return False
     with sqlite3.connect(DB, timeout=15) as db:
         if not pronto(db): return False
@@ -55,6 +57,7 @@ def verificar():
         if not recentes.terminou: raise RuntimeError('Seção Últimas Atualizações não encontrada')
         novos=0
         for url in dict.fromkeys(recentes.filmes):
+            if importacoes.pausada("planeta"):break
             if db.execute('SELECT 1 FROM paginas WHERE url=?', (url,)).fetchone(): continue
             p=coletor.Links(); p.feed(get(url).decode('utf8','replace')); opcoes=[]
             for post,group,index,qualidade,formato,tamanho in set(p.buttons):

@@ -4,6 +4,7 @@ from pathlib import Path
 import filmeflix_extrator as extrator
 import coletar_filmeflix as catalogo
 import abyss_browser
+import embedy_direto
 import redecanais_player
 ROOT=Path(__file__).resolve().parent
 INDEX=ROOT/'filmeflix_teste.json'
@@ -12,7 +13,20 @@ def dados():return json.loads(INDEX.read_text(encoding='utf8')) if INDEX.exists(
 
 def titulos():
  with catalogo.db() as c:
-  rows=c.execute("SELECT t.pagina,t.nome,t.imagem,t.tipo FROM titulos t WHERE t.tipo='movie' OR EXISTS (SELECT 1 FROM episodios e WHERE e.pagina=t.pagina) ORDER BY t.pagina").fetchall()
+  rows=c.execute("""
+   SELECT t.pagina,t.nome,t.imagem,t.tipo
+   FROM titulos t
+   WHERE (t.tipo='movie' AND (
+      EXISTS (SELECT 1 FROM players p WHERE p.url=t.pagina)
+      OR NOT EXISTS (SELECT 1 FROM players_verificados v WHERE v.url=t.pagina AND v.estado='ok')
+   )) OR EXISTS (
+      SELECT 1 FROM episodios e WHERE e.pagina=t.pagina AND (
+         EXISTS (SELECT 1 FROM players p WHERE p.url=e.url)
+         OR NOT EXISTS (SELECT 1 FROM players_verificados v WHERE v.url=e.url AND v.estado='ok')
+      )
+   )
+   ORDER BY t.pagina
+  """).fetchall()
   tem_catalogo=bool(c.execute('SELECT 1 FROM titulos LIMIT 1').fetchone())
  if not rows and not tem_catalogo:
   d=dados();rows=[(d['pagina'],d['nome'],d['imagem'],'tv')] if d and d.get('episodios') else []
@@ -63,7 +77,7 @@ def localizar_id(ident):return localizar(ident)
 def localizar_hash(ident):return localizar(ident,True)
 
 def destino(item,base):
- pasta='RedeCanais' if item.get('redecanais_url') else 'FilmeFlix'
+ pasta=item['fonte'] if item.get('redecanais_url') or item.get('embedy_url') else 'FilmeFlix'
  nome=re.sub(r'[<>:"/\\|?*\x00-\x1f]','_',item['nome']).strip(' .')[:90] or pasta
  if item['temporada']:
   return Path(base)/pasta/nome/f"{nome} - S{item['temporada']:02}E{item['numero']:03}.mp4"
@@ -88,22 +102,30 @@ def tarefa(item,base,stop,shared):
  h=item['hash'];work=ROOT/'player_cache'/'animefire'/h;out=destino(item,base);tmp=None;ponte=None
  try:
   rc=item.get('redecanais_url')
-  options=[None] if rc else extrator.opcoes(item['filmeflix_url'])
-  stream=None;erro_fonte=None
+  embedy=item.get('embedy_url')
+  options=[None] if rc or embedy else extrator.opcoes(item['filmeflix_url'])
+  stream=None;erro_fonte=None;opcoes_av=None;entrada=[]
   if item.get('filmeflix_player'):
    options=[o for o in options if o.get('numero')==item['filmeflix_player']]
    if not options:raise ValueError('Este player não está mais disponível nesta página; atualize as fontes do título.')
   for option in options:
    try:
     if stop.is_set():raise InterruptedError()
+    if embedy:
+     u,entrada=embedy_direto.fonte(embedy)
+     try:video,audio,duration=redecanais_player.sondar_video(u,entrada=entrada)
+     except subprocess.SubprocessError as exc:
+      raise RuntimeError('O vídeo do Player 6 não pôde ser lido pelo servidor.') from exc
+     if embedy==embedy_direto.PAGINA and not 95*60<=duration<=125*60:raise ValueError('O Player 6 não retornou a duração esperada para Pânico (1996).')
+     opcoes_av=redecanais_player.opcoes_roku(video,audio,item.get('stream_experimental'))
+     stream={'provedor':item['provedor']};break
     candidato=(redecanais_player.resolver(rc,item['redecanais_post'],item['redecanais_tipo'])
                if rc else extrator.fonte(item['filmeflix_url'],option))
     if item.get('provedor') and candidato.get('provedor')!=item['provedor']:raise ValueError('O player mudou nesta página; atualize as fontes do título.')
     if candidato.get('provedor')=='AbyssPlayer':
      ponte=abyss_browser.Ponte(candidato.get('pagina') or item['filmeflix_url'],candidato['embed'],stop);u=ponte.url
-     probe=subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','json',u],capture_output=True,timeout=45,creationflags=0x08000000 if os.name=='nt' else 0,check=True)
-     duration=float(json.loads(probe.stdout)['format']['duration'])
-     if duration<=0:raise ValueError('Duração do vídeo indisponível.')
+     video,audio,duration=redecanais_player.sondar_video(u)
+     opcoes_av=redecanais_player.opcoes_roku(video,audio,item.get('stream_experimental'))
      stream=candidato;break
     u=candidato['url'];headers={'User-Agent':'Mozilla/5.0','Referer':candidato['referer'],'Origin':'https://vidmoly.org'}
     def get(url):
@@ -120,16 +142,18 @@ def tarefa(item,base,stop,shared):
     if ponte:ponte.close();ponte=None
     if erro_fonte is None or isinstance(exc,RuntimeError):erro_fonte=exc
   if not stream:
-   if rc and erro_fonte:raise erro_fonte
+   if (rc or embedy) and erro_fonte:raise erro_fonte
    if erro_fonte and 'não entrega' in str(erro_fonte):raise erro_fonte
    raise ValueError('Nenhum servidor de vídeo suportado e disponível para este episódio.')
   work.mkdir(parents=True,exist_ok=True);out.parent.mkdir(parents=True,exist_ok=True)
   if out.exists():raise ValueError('Arquivo de destino já existe.')
   tmp=work/'filmeflix.mp4'
   cmd=['ffmpeg','-nostdin','-y','-v','error','-rw_timeout','15000000']
-  if stream.get('provedor')!='AbyssPlayer':cmd+=['-headers','User-Agent: Mozilla/5.0\r\nReferer: '+stream['referer']+'\r\nOrigin: https://vidmoly.org\r\n']
-  cmd+=['-i',u,'-c','copy']
+  if embedy:cmd+=entrada
+  elif stream.get('provedor')!='AbyssPlayer':cmd+=['-headers','User-Agent: Mozilla/5.0\r\nReferer: '+stream['referer']+'\r\nOrigin: https://vidmoly.org\r\n']
+  cmd+=['-i',u]+(opcoes_av or ['-c','copy'])
   if item.get('stream_experimental'):
+   (work/'duration.txt').write_text(str(duration),encoding='ascii')
    cmd+=['-f','hls','-hls_time','6','-hls_list_size','0','-hls_playlist_type','event','-hls_flags','temp_file','-hls_segment_filename',str(work/'%06d.ts'),'-progress','pipe:1',str(work/'local.m3u8')]
   else:cmd+=['-movflags','+faststart','-progress','pipe:1',str(tmp)]
   proc=subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,creationflags=0x08000000 if os.name=='nt' else 0)

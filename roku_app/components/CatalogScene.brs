@@ -12,6 +12,7 @@ sub init()
     m.nextButton = m.top.findNode("nextEpisode")
     m.nextButton.observeField("buttonSelected", "nextEpisodeSelected")
     m.nextVideo = invalid : m.nextTask = invalid : m.nextShown = false
+    m.friendsCredits = invalid : m.friendsPlayback = false : m.friendsCue = invalid
     m.fastForwardClock = CreateObject("roTimespan") : m.fastForwardArmed = false
     m.tempProximo = invalid : m.tempAnterior = invalid : m.tempListaVideos = []
     m.anteriorVideo = invalid : m.rewindClock = CreateObject("roTimespan") : m.rewindArmed = false
@@ -36,6 +37,9 @@ sub init()
     m.seedsTask = invalid : m.seedsAttempts = 0
     m.tempTimer = m.top.findNode("tempTimer")
     m.tempTimer.observeField("fire", "pollTemp")
+    m.requestTimer = m.top.findNode("requestTimer")
+    m.requestTimer.observeField("fire", "verificarPedido")
+    m.requestClock = CreateObject("roTimespan")
     m.streamingTimer = m.top.findNode("streamingTimer")
     m.streamingTimer.observeField("fire", "refreshStreamingFilter")
     m.tempSession = invalid : m.tempTask = invalid : m.streamingExperimental = false
@@ -46,7 +50,7 @@ sub init()
     m.video.notificationInterval = 5
     m.actor = "" : m.page = 0 : m.query = "" : m.sort = "nome" : m.genre = "" : m.tipo = "" : m.streaming = "" : m.mode = "menu" : m.lastPosition = 0
     m.continuar = [] : m.continuarCount = 0 : m.favoritosAtivo = false
-    m.genreName = "" : m.streamingName = ""
+    m.genreName = "" : m.streamingName = "" : m.saga = "" : m.sagaName = ""
     m.activeFilters = m.top.findNode("activeFilters")
     loadCatalog()
 end sub
@@ -117,7 +121,7 @@ sub loadMore()
     if m.pageTask <> invalid or not m.hasMore then return
     m.pageTask = CreateObject("roSGNode", "RequestTask")
     m.pageTask.base = m.base : m.pageTask.token = m.token
-    m.pageTask.path = "/api/roku/catalogo?favoritos=" + favoritoParam() + "&pagina=" + (m.page+1).toStr() + "&ordem=" + m.sort + "&genero=" + m.genre + "&tipo=" + m.tipo + "&ator=" + m.actor + "&streaming=" + m.streaming + "&busca=" + m.query
+    m.pageTask.path = "/api/roku/catalogo?favoritos=" + favoritoParam() + "&pagina=" + (m.page+1).toStr() + "&ordem=" + m.sort + "&genero=" + m.genre + "&tipo=" + m.tipo + "&ator=" + m.actor + "&streaming=" + m.streaming + "&saga=" + m.saga + "&busca=" + m.query
     m.pageTaskGeneration = m.catalogGeneration
     m.pageTask.observeField("result", "moreResponse")
     m.message.text = "Pantufando 🐾"
@@ -166,6 +170,7 @@ sub gridSelected()
     chooseItem(m.grid.itemSelected)
 end sub
 function nomeOrdem() as string
+    if m.favoritosAtivo then return "Adicionados recentemente"
     if m.sort = "nota" then return "Nota IMDb"
     if m.sort = "data" then return "Lançamento"
     return "Nome A–Z"
@@ -180,6 +185,7 @@ function descricaoFiltros() as string
     if m.tipo <> "" then texto = texto + "   ·   Tipo: " + nomeTipo()
     if m.genre <> "" then texto = texto + "   ·   Gênero: " + m.genreName
     if m.streaming <> "" then texto = texto + "   ·   Streaming: " + m.streamingName
+    if m.saga <> "" then texto = texto + "   ·   Saga: " + m.sagaName
     return texto
 end function
 sub showMenu()
@@ -190,8 +196,12 @@ sub showMenu()
     if m.tipo <> "" then tipo = tipo + " · " + nomeTipo()
     streaming = "Streaming"
     if m.streaming <> "" then streaming = streaming + " · " + m.streamingName
-    rows = [{label:"Catálogo", action:"catalog"}, {label:"Favoritos", action:"favorites"}, {label:"Continuar assistindo", action:"continueList"}, {label:"Buscar título", action:"search"}, {label:"Ordem · " + nomeOrdem(), action:"sort"}, {label:tipo, action:"tipo"}, {label:genero, action:"genre"}, {label:streaming, action:"streamingFilter"}]
-    if m.sort <> "nome" or m.tipo <> "" or m.genre <> "" or m.streaming <> "" then rows.push({label:"Limpar todos os filtros",action:"clearFilters"})
+    saga = "Sagas"
+    if m.saga <> "" then saga = saga + " · " + m.sagaName
+    rows = [{label:"Catálogo", action:"catalog"}, {label:"Favoritos", action:"favorites"}, {label:"Continuar assistindo", action:"continueList"}, {label:"Buscar título", action:"search"}]
+    if not m.favoritosAtivo then rows.push({label:"Ordem · " + nomeOrdem(), action:"sort"})
+    rows.append([{label:tipo, action:"tipo"}, {label:genero, action:"genre"}, {label:streaming, action:"streamingFilter"}, {label:saga, action:"sagaFilter"}])
+    if (not m.favoritosAtivo and m.sort <> "nome") or m.tipo <> "" or m.genre <> "" or m.streaming <> "" or m.saga <> "" then rows.push({label:"Limpar todos os filtros",action:"clearFilters"})
     rows.append([{label:"Downloads", action:"downloads"}, {label:"Vídeos baixados", action:"library"}, {label:"Buscar novos títulos", action:"refresh"}, {label:"Estado das importações", action:"importStatus"}, {label:"Sobre / créditos TMDB", action:"credits"}])
     showList("Draquinhaflix",rows)
 end sub
@@ -203,7 +213,7 @@ sub refreshDownloads()
     end if
 end sub
 sub request(path as string, payload as string, kind as string)
-    if m.task <> invalid and m.task.control = "RUN"
+    if m.task <> invalid
         m.message.text = "Aguarde a operação anterior."
         return
     end if
@@ -211,8 +221,19 @@ sub request(path as string, payload as string, kind as string)
     m.task.base = m.base : m.task.token = m.token : m.task.path = path : m.task.payload = payload
     m.pending = kind
     m.task.observeField("result", "response")
-    if kind <> "downloadsAuto" and kind <> "refreshStatusAuto" then m.message.text = "Pantufando 🐾"
+    if kind = "tempStarted" or kind = "tempNextStarted"
+        m.message.text = "Solicitando o vídeo ao servidor…"
+    else if kind <> "downloadsAuto" and kind <> "refreshStatusAuto"
+        m.message.text = "Pantufando 🐾"
+    end if
+    m.requestClock.Mark()
+    m.requestTimer.control = "start"
     m.task.control = "RUN"
+end sub
+sub verificarPedido()
+    if m.task = invalid then return
+    estado = LCase(m.task.state)
+    if estado = "done" or estado = "stop" or m.requestClock.TotalMilliseconds() >= 35000 then response()
 end sub
 function enc(s as string) as string
     return s
@@ -225,7 +246,7 @@ sub loadCatalog()
     m.catalogGeneration = m.catalogGeneration + 1
     m.firstPage = m.page
     m.mode = "catalog"
-    request("/api/roku/catalogo?favoritos=" + favoritoParam() + "&pagina=" + m.page.toStr() + "&ordem=" + m.sort + "&genero=" + m.genre + "&tipo=" + m.tipo + "&ator=" + m.actor + "&streaming=" + m.streaming + "&busca=" + m.query, "", "catalog")
+    request("/api/roku/catalogo?favoritos=" + favoritoParam() + "&pagina=" + m.page.toStr() + "&ordem=" + m.sort + "&genero=" + m.genre + "&tipo=" + m.tipo + "&ator=" + m.actor + "&streaming=" + m.streaming + "&saga=" + m.saga + "&busca=" + m.query, "", "catalog")
 end sub
 sub refreshStreamingFilter()
     if m.mode = "catalog" and m.streaming <> "" and m.grid.visible and m.task = invalid then m.page = 0 : loadCatalog()
@@ -241,18 +262,19 @@ sub chooseItem(i as integer)
     r = m.rows[i]
     if m.mode = "menu"
         if r.action = "catalog" then m.favoritosAtivo = false : m.query = "" : m.page = 0 : loadCatalog()
-        if r.action = "continueList" then request("/api/continuar", "", "continueList") : return
+        if r.action = "continueList" then request("/api/continuar?saga=" + m.saga, "", "continueList") : return
         if r.action = "favorites" then m.favoritosAtivo = true : m.query = "" : m.page = 0 : loadCatalog() : return
         if r.action = "search" then searchDialog()
         if r.action = "clearFilters"
             m.sort = "nome" : m.tipo = "" : m.genre = "" : m.actor = "" : m.streaming = ""
-            m.genreName = "" : m.streamingName = "" : m.page = 0
+            m.genreName = "" : m.streamingName = "" : m.saga = "" : m.sagaName = "" : m.page = 0
             loadCatalog()
             return
         end if
         if r.action = "sort" then showSort()
         if r.action = "tipo" then showTipo()
         if r.action = "genre" then request("/api/roku/generos", "", "genres")
+        if r.action = "sagaFilter" then request("/api/sagas", "", "sagas") : return
         if r.action = "streamingFilter" then request("/api/roku/streamings", "", "streamings")
         if r.action = "downloads" then request("/api/roku/downloads", "", "downloads")
         if r.action = "library" then request("/api/biblioteca", "", "library")
@@ -273,6 +295,8 @@ sub chooseItem(i as integer)
         m.genre = r.action : m.genreName = r.label : m.page = 0 : loadCatalog()
     else if m.mode = "tipos"
         m.tipo = r.action : m.page = 0 : loadCatalog()
+    else if m.mode = "sagas"
+        m.saga = r.action : m.sagaName = r.label : m.page = 0 : loadCatalog()
     else if m.mode = "streamings"
         m.streaming = r.action : m.streamingName = r.label : m.page = 0 : loadCatalog()
     else if m.mode = "catalog"
@@ -289,6 +313,10 @@ sub chooseItem(i as integer)
         if r.action = "restart" then m.currentVideo = m.recentVideo : m.startFromZero = true : playVideo() : return
         if r.action = "videos" or r.action = "streamVideos" then showTitleVideos() : return
         if r.action = "more" then showMoreActions(false) : return
+        if r.action = "favorite"
+            request("/api/favoritos", FormatJson({pagina:m.item.pagina,ativo:m.ficha.favorito <> true}), "favoriteChanged")
+            return
+        end if
         if r.action = "versions" then m.seasonVersions = m.ficha.versoes : m.versionsOrigin = "title" : showSeasonVersions() : return
         if r.action = "resumeStreaming" then iniciarRetomada(m.recentSource,m.recentHistory,"details",true) : return
         if r.action = "watchTemp" then m.tempOrigin = "details" : m.streamingExperimental = false : showTempVersions() : return
@@ -415,11 +443,17 @@ sub focused()
     end if
 end sub
 sub response()
-    raw = m.task.result : code = m.task.status : kind = m.pending
+    if m.task = invalid then return
+    task = m.task : kind = m.pending
     m.task = invalid
+    m.requestTimer.control = "stop"
+    task.unobserveField("result")
+    raw = task.result : code = task.status
     if code < 200 or code >= 300
         if kind = "subtitlePlay" then m.playSubtitles = [] : iniciarVideo() : return
-        m.message.text = "Erro " + code.toStr() + ": " + raw
+        if raw = "" then raw = "O servidor demorou a responder. Tente novamente."
+        if code > 0 then raw = "Erro " + code.toStr() + ": " + raw
+        m.message.text = raw
         return
     end if
     d = ParseJson(raw)
@@ -453,7 +487,7 @@ sub response()
         else if d.streaming_erro = true
             m.message.text = "Não foi possível atualizar os originais; tente novamente."
         end if
-        if rows.count() = 0 and m.favoritosAtivo then m.message.text = "Nenhum favorito. Adicione títulos pelo site no PC ou telefone."
+        if rows.count() = 0 and m.favoritosAtivo then m.message.text = "Nenhum favorito. Abra um título no catálogo para favoritar."
     else if kind = "continueList"
         for each v in d
             x = {nome:v.titulo,pagina:v.pagina,fonte:v.fonte,imagem:v.imagem}
@@ -467,10 +501,22 @@ sub response()
             rows.push({label:g.nome,action:g.id})
         end for
         m.mode = "genres" : showList("FILTRAR POR GÊNERO", rows)
+    else if kind = "sagas"
+        rows = [{label:"Todas as sagas",action:""}]
+        for each saga in d : rows.push({label:saga.nome,action:saga.id,data:{imagem:saga.imagem}}) : end for
+        m.mode = "sagas" : showGrid("SAGAS",rows)
+        m.message.text = "OK: filtrar por saga  |  Voltar: menu"
     else if kind = "streamings"
         rows = [{label:"Todos os streamings",action:""}]
         for each provider in d : rows.push({label:provider.nome,action:provider.id}) : end for
         m.mode = "streamings" : showList("STREAMING | ORIGINAIS", rows)
+    else if kind = "favoriteChanged"
+        if m.mode <> "details" or d = invalid then return
+        m.ficha.favorito = d.favorito
+        foco = m.detailButtons.buttonFocused
+        showDetails()
+        if foco >= 0 and foco < m.rows.count() then m.detailButtons.focusButton = foco
+        if d.favorito then m.message.text = "Adicionado aos favoritos." else m.message.text = "Removido dos favoritos."
     else if kind = "ficha" or kind = "fichaRefresh"
         if kind = "fichaRefresh" and m.mode <> "details" then return
         m.ficha = d : m.metadata = d.metadata
@@ -485,10 +531,10 @@ sub response()
         end if
         showList(titulo,[{label:"Cancelar",action:"cancel"}])
         if m.streamingExperimental then m.message.text = "Preparando para assistir." else m.message.text = "Baixando temporariamente; a reprodução começa após 100%."
-        m.tempTimer.control = "start" : pollTemp()
+        m.tempTimer.control = "stop" : m.tempTimer.duration = 2 : m.tempTimer.control = "start" : pollTemp()
     else if kind = "tempNextStarted"
         m.mode = "tempPreparing" : showList("PREPARANDO PRÓXIMO EPISÓDIO",[{label:"Cancelar",action:"cancel"}])
-        m.tempTimer.control = "start" : pollTemp()
+        m.tempTimer.control = "stop" : m.tempTimer.duration = 2 : m.tempTimer.control = "start" : pollTemp()
     else if kind = "titleAdded" or kind = "titleControlled"
         request("/api/roku/ficha?url=" + m.item.pagina, "", "ficha")
     else if kind = "details" or kind = "detailsRefresh"
@@ -655,6 +701,9 @@ sub showDetails()
         tipo = "SÉRIE"
         rows.push({label:"Temporadas",action:"seasons"})
     end if
+    rotuloFavorito = "Favoritar"
+    if m.ficha.favorito = true then rotuloFavorito = "Remover favorito"
+    rows.push({label:rotuloFavorito,action:"favorite"})
     rows.push({label:"Mais opções",action:"more"})
     status = "Nenhum download adicionado"
     active = 0 : complete = 0 : best = 0
@@ -893,6 +942,7 @@ sub pollTemp()
     end if
     t = CreateObject("roSGNode", "RequestTask")
     t.base = m.base : t.token = m.token : t.path = "/api/assistir/status"
+    t.timeoutMs = 8000
     t.payload = FormatJson({sessao:m.tempSession})
     m.tempTask = t : m.tempTaskSession = m.tempSession
     t.observeField("state", "tempRequestState")
@@ -920,6 +970,7 @@ sub tempStatusDone()
         msg = d.mensagem : stopTemp() : returnTempOrigin() : m.message.text = msg : return
     end if
     if d.estado = "pronto" and m.mode = "tempPreparing" and d.videos <> invalid and d.videos.count() > 0
+        m.tempTimer.control = "stop" : m.tempTimer.duration = 10 : m.tempTimer.control = "start"
         m.tempProximo = d.proximo_episodio : m.tempAnterior = d.episodio_anterior : m.tempListaVideos = d.videos
         if d.videos_disponiveis <> invalid then m.tempListaVideos = d.videos_disponiveis
         if d.videos.count() = 1
@@ -1330,6 +1381,14 @@ end sub
 sub iniciarVideo()
     v = m.currentVideo
     m.nextButton.visible = false : m.nextVideo = invalid : m.anteriorVideo = invalid : m.nextShown = false
+    m.friendsPlayback = false : m.friendsCue = invalid
+    if v.titulo <> invalid
+        tituloFriends = CreateObject("roRegex", "^friends(\s*\(1994\))?$", "i")
+        m.friendsPlayback = tituloFriends.IsMatch(v.titulo.Trim())
+    end if
+    if m.friendsPlayback then m.friendsCue = marcaCreditosFriends(v)
+    m.video.notificationInterval = 5
+    if m.friendsCue <> invalid then m.video.notificationInterval = 1
     node = CreateObject("roSGNode", "ContentNode")
     if v.hls = true and v.url <> invalid then node.url = m.base + v.url else node.url = m.base + "/video/" + v.id
     node.title = v.titulo
@@ -1362,6 +1421,22 @@ sub iniciarVideo()
     procurarProximoEpisodio(v)
 end sub
 
+function marcaCreditosFriends(v as object) as dynamic
+    texto = ""
+    if v.episodio <> invalid then texto = v.episodio
+    if v.arquivo <> invalid then texto = texto + " " + v.arquivo
+    padrao = CreateObject("roRegex", "(?:s|t)([0-9]{1,2})[ ._-]*e([0-9]{1,3})", "i")
+    partes = padrao.Match(texto)
+    if partes.count() < 3 then return invalid
+    if m.friendsCredits = invalid
+        dados = ParseJson(ReadAsciiFile("pkg:/data/friends-creditos.json"))
+        if dados = invalid then return invalid
+        m.friendsCredits = dados.creditos_ms
+    end if
+    chave = Int(Val(partes[1])).toStr() + "x" + Int(Val(partes[2])).toStr()
+    return m.friendsCredits[chave]
+end function
+
 sub procurarProximoEpisodio(v as object)
     if v.pagina = invalid or v.pagina = "" then return
     if m.tempSession <> invalid
@@ -1371,7 +1446,7 @@ sub procurarProximoEpisodio(v as object)
     if m.nextTask <> invalid then m.nextTask.unobserveField("result")
     if m.tempSession <> invalid
         if m.ficha <> invalid then encontrarProximoEpisodio(m.ficha)
-        return
+        if not m.friendsPlayback or m.nextVideo <> invalid then return
     end if
     t = CreateObject("roSGNode", "RequestTask")
     t.base = m.base : t.token = m.token : t.path = "/api/roku/ficha?url=" + v.pagina
@@ -1531,6 +1606,18 @@ sub videoPosition()
             return
         end if
     end if
+    if m.friendsCue <> invalid and m.nextVideo <> invalid and m.video.visible and m.video.state = "playing"
+        inicio = m.friendsCue[0] / 1000.0 : fim = m.friendsCue[1] / 1000.0
+        duracao = m.video.duration
+        if m.currentVideo.hls = true then duracao = m.currentVideo.duracao_total
+        ' Preserve cenas no encerramento e edições com duração diferente da marcação.
+        if duracao <> invalid and m.video.position >= inicio
+            if Abs(duracao - fim) <= 2 and duracao - inicio <= 15 and inicio < duracao
+                navegarEpisodio(1)
+                return
+            end if
+        end if
+    end if
     atualizarBotaoProximo()
     if m.video.position > 0 and m.video.duration > 0 and not m.firstProgressSaved
         m.firstProgressSaved = true : m.lastPosition = m.video.position : saveProgress()
@@ -1578,6 +1665,7 @@ sub videoState()
         if wasTemp then returnTempOrigin() else if m.detailPanel.visible then m.detailButtons.setFocus(true)
         m.message.text = "Não foi possível reproduzir este formato no Roku. Confira o arquivo ou converta pelo catálogo."
     else if m.video.state = "finished"
+        if m.friendsPlayback and m.video.visible and m.nextVideo <> invalid then nextEpisodeSelected() : return
         if m.nextVideo <> invalid and m.nextVideo.tempNext = true and m.tempSession <> invalid then nextEpisodeSelected() : return
         m.nextButton.visible = false
         wasTemp = m.tempSession <> invalid
@@ -1694,7 +1782,10 @@ function onKeyEvent(key as string, press as boolean) as boolean
         else if m.mode = "versions" or m.mode = "cast" or m.mode = "episodes"
             showDetails()
         else if m.mode = "details"
-            if m.returnGrid <> invalid
+            if m.returnGrid <> invalid and m.returnGrid.title = "FAVORITOS" and m.ficha.favorito = false
+                m.returnGrid = invalid
+                loadCatalog()
+            else if m.returnGrid <> invalid
                 m.mode = m.returnGrid.mode
                 showGrid(m.returnGrid.title,m.returnGrid.rows,m.returnGrid.index)
             else

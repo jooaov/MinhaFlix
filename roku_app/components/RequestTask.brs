@@ -24,7 +24,7 @@ sub runRequest()
         m.top.result = "Não foi possível iniciar a conexão"
         return
     end if
-    msg = wait(30000, p)
+    msg = wait(m.top.timeoutMs, p)
     if type(msg) = "roUrlEvent"
         m.top.status = msg.GetResponseCode()
         m.top.result = msg.GetString()

@@ -1,4 +1,5 @@
 """Reavalia uma vez as páginas sem fonte do relatório, com retomada segura."""
+import importacoes
 import csv,json,msvcrt,sqlite3,time,urllib.parse
 from pathlib import Path
 from urllib.robotparser import RobotFileParser
@@ -92,8 +93,14 @@ def main():
   total=q.execute('SELECT count(*) FROM fila').fetchone()[0]
   log('Reimportação iniciada; páginas:',total)
   while True:
-   row=q.execute("SELECT fonte,url FROM fila WHERE estado='pendente' ORDER BY CASE fonte WHEN 'AnimeFire' THEN 0 WHEN 'FilmeFlix' THEN 1 WHEN 'BaixeTorrent' THEN 2 WHEN 'AnimesTorrents' THEN 3 WHEN 'Torrent Filmes HD' THEN 4 ELSE 5 END,rowid LIMIT 1").fetchone()
-   if not row:break
+   importacoes.aguardar("pendentes")
+   pausas=importacoes.pausadas()
+   fontes={"AnimeFire":"animefire","FilmeFlix":"filmeflix","BaixeTorrent":"baixe","AnimesTorrents":"anime","Torrent Filmes HD":"torrenthd","Planeta Filmes":"planeta"}
+   candidatos=q.execute("SELECT fonte,url FROM fila WHERE estado='pendente' ORDER BY CASE fonte WHEN 'AnimeFire' THEN 0 WHEN 'FilmeFlix' THEN 1 WHEN 'BaixeTorrent' THEN 2 WHEN 'AnimesTorrents' THEN 3 WHEN 'Torrent Filmes HD' THEN 4 ELSE 5 END,rowid").fetchall()
+   if not candidatos:break
+   row=next((r for r in candidatos if fontes.get(r[0]) not in pausas),None)
+   if row is None:
+    time.sleep(1);continue
    fonte,url=row;done=q.execute("SELECT count(*) FROM fila WHERE estado<>'pendente'").fetchone()[0]
    log(f'[{done+1}/{total}] {fonte} | {url}')
    try:result=executar(fonte,url);status='concluida'

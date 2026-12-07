@@ -21,6 +21,7 @@
   <Timer id="downloadTimer" duration="15" repeat="true" />
   <Timer id="seedsTimer" duration="4" repeat="true" />
   <Timer id="tempTimer" duration="5" repeat="true" />
+  <Timer id="requestTimer" duration="1" repeat="true" />
   <Timer id="streamingTimer" duration="8" repeat="false" />
   <Video id="video" width="1280" height="720" visible="false" />
   <Button id="nextEpisode" translation="[905,570]" text="Próximo episódio  ▶" visible="false" />

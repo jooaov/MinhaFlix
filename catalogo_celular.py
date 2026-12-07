@@ -1,5 +1,5 @@
-import shutil, time, zlib
-import base64, ctypes, getpass, hashlib, hmac, http.cookiejar, json, os, re, secrets, sqlite3, threading, urllib.parse, urllib.request, urllib.error, mimetypes
+import shutil, time
+import base64, ctypes, getpass, hashlib, http.cookiejar, json, os, re, secrets, sqlite3, threading, urllib.parse, urllib.request, urllib.error, mimetypes
 from ctypes import wintypes
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -12,6 +12,8 @@ import coletar_filmeflix
 import coletar_redecanais
 import redecanais_metadados
 import redecanais_direto
+import coletar_embedyplayer
+import importacoes
 import validar_redecanais
 import abyss_duplicatas
 import atualizar_animefire
@@ -30,8 +32,10 @@ import assistir_temporario
 import animefire_direto
 import subdl_legendas
 import catalogo_grupos
+import sagas_catalogo
 import favoritos
 import deduplicar
+import energia_pc
 import revisar_seeds
 import streaming_catalogo
 import organizacao_torrent
@@ -41,6 +45,7 @@ PASTA = Path(__file__).resolve().parent
 DB = PASTA / 'progresso_torrents.sqlite3'
 QBIT = 'http://127.0.0.1:8080'
 TOKEN = os.environ.get('CATALOGO_TOKEN') or secrets.token_urlsafe(24)
+DESLIGAMENTO_PC = energia_pc.Desligamento()
 LOCK = threading.Lock()
 VERIFICAR_NOVIDADES = threading.Event()
 VERIFICAR_BAIXE = threading.Event()
@@ -49,13 +54,14 @@ VERIFICAR_TORRENTHD = threading.Event()
 VERIFICAR_FILMEFLIX = threading.Event()
 VERIFICAR_ANIMEFIRE = threading.Event()
 VERIFICAR_REDECANAIS = threading.Event()
+VERIFICAR_EMBEDY = threading.Event()
 ENCERRAR_NOVIDADES = threading.Event()
 ESTADO_ATUALIZACAO = {'planeta': {'estado':'aguardando', 'mensagem':'Aguardando verificação'}, 'baixe': {'estado':'aguardando', 'mensagem':'Aguardando verificação'}, 'anime': {'estado':'aguardando', 'mensagem':'Aguardando verificação'}, 'torrenthd': {'estado':'aguardando', 'mensagem':'Aguardando verificação'}, 'filmeflix': {'estado':'aguardando', 'mensagem':'Aguardando verificação'}, 'animefire': {'estado':'aguardando', 'mensagem':'Aguardando verificação'}}
 ESTADO_ATUALIZACAO_LOCK = threading.Lock()
 ESTADO_ATUALIZACAO['redecanais'] = {'estado':'aguardando','mensagem':'Aguardando importacao'}
 
 def rotina_atualizacao(nome, trigger, stop, verificar, pronto):
-    while not stop.is_set():
+    while importacoes.aguardar(nome,stop):
         trigger.clear()
         try:
             with sqlite3.connect(DB, timeout=15) as db:
@@ -75,7 +81,7 @@ def rotina_atualizacao(nome, trigger, stop, verificar, pronto):
         trigger.wait(3600)
 
 def rotina_animefire():
-    while not ENCERRAR_NOVIDADES.is_set():
+    while importacoes.aguardar("animefire",ENCERRAR_NOVIDADES):
         VERIFICAR_ANIMEFIRE.clear()
         try:
             with ESTADO_ATUALIZACAO_LOCK: ESTADO_ATUALIZACAO['animefire'] = {'estado':'verificando','mensagem':'Verificando lançamentos'}
@@ -259,35 +265,49 @@ def extrair_tarefa(chave,caminho):
     with EXTRACOES_LOCK: EXTRACOES[chave]=resultado
 
 CATALOGO_CACHE_LOCK = threading.RLock()
-CATALOGO_CACHE = {'ate': 0, 'itens': None, 'grupos': None}
+CATALOGO_CACHE = {'ate': 0, 'itens': None, 'grupos': None, 'revisao': None}
+
+def revisao_fontes():
+    revisao=[]
+    bancos=(DB,animefire_direto.catalogo.DB,coletar_filmeflix.DB)
+    for banco in bancos:
+        for caminho in (banco,banco.with_name(banco.name+'-wal')):
+            try:
+                info=caminho.stat()
+                revisao.append((info.st_mtime_ns,info.st_size))
+            except FileNotFoundError:
+                revisao.append(None)
+    return (*revisao,animefire_direto.embedy_direto.revisao())
 
 def itens():
     with CATALOGO_CACHE_LOCK:
-        if CATALOGO_CACHE['itens'] is not None and time.monotonic() < CATALOGO_CACHE['ate']:
+        revisao=revisao_fontes()
+        if (CATALOGO_CACHE['itens'] is not None and CATALOGO_CACHE['revisao']==revisao
+                and time.monotonic() < CATALOGO_CACHE['ate']):
             return CATALOGO_CACHE['itens']
         result = carregar_itens()
         grupos = catalogo_grupos.agrupar(result)
         for grupo in grupos[0]:
             is_anime = grupo_e_anime(grupo)
             for item in grupo: item['anime'] = is_anime
-        CATALOGO_CACHE.update(ate=time.monotonic()+30, itens=result, grupos=grupos)
+        CATALOGO_CACHE.update(ate=time.monotonic()+30, itens=result, grupos=grupos,revisao=revisao)
         return result
 
 # RedeCanais: catalogue metadata only; playback functions keep using itens().
-CATALOGO_RC_CACHE = {'base':None,'itens':None,'grupos':None,'ate':0}
+CATALOGO_RC_CACHE = {'base':None,'itens':None,'grupos':None,'ate':0,'liberadas':None}
 
 def itens_catalogo(base=None):
     base = itens() if base is None else base
     with CATALOGO_CACHE_LOCK:
-        if CATALOGO_RC_CACHE['base'] is base and time.monotonic()<CATALOGO_RC_CACHE['ate']:
-            return CATALOGO_RC_CACHE['itens']
         try:
             liberadas = redecanais_direto.paginas_reproduziveis()
-            extras = [x for x in redecanais_metadados.listar()
-                      if x['redecanais_pagina'] in liberadas]
+            if (CATALOGO_RC_CACHE['base'] is base and CATALOGO_RC_CACHE['liberadas']==liberadas
+                    and time.monotonic()<CATALOGO_RC_CACHE['ate']):
+                return CATALOGO_RC_CACHE['itens']
+            extras = redecanais_metadados.listar(paginas=liberadas)
         except (OSError,sqlite3.Error) as exc:
             print('RedeCanais metadata: '+str(exc)[:200],flush=True)
-            extras = []
+            liberadas,extras = None,[]
         extras = redecanais_metadados.enriquecer(extras,tmdb_dados,imdb_dados)
         groups,_=grupos_catalogo(base)
         result=base+extras
@@ -296,7 +316,7 @@ def itens_catalogo(base=None):
         for group in agrupados[0]:
             for x in group:
                 if x.get('redecanais_metadados'):x['anime']=grupo_e_anime(group)
-        CATALOGO_RC_CACHE.update(base=base,itens=result,grupos=agrupados,ate=time.monotonic()+30)
+        CATALOGO_RC_CACHE.update(base=base,itens=result,grupos=agrupados,ate=time.monotonic()+30,liberadas=liberadas)
         return result
 
 def grupos_catalogo(entries):
@@ -341,6 +361,14 @@ def carregar_itens():
         result.append({'id':hashlib.sha256((page+'\n'+link+'\n'+grupo+'\n'+indice).encode()).hexdigest(), 'nome':name, 'idioma':{'dual_audio':'Dual áudio','dublado':'Dublado','legendado':'Legendado','nacional':'Nacional'}.get(grupo, grupo.replace('_',' ').title()), 'qualidade':qualidade, 'formato':formato, 'episodio':episodio(formato, q.get('dn',[''])[0]), 'tamanho':tamanho, 'pagina':page, 'fonte':({'www.baixetorrent.org':'BaixeTorrent','www.animestorrents.com':'AnimesTorrents','www.torrentfilmeshd1.org':'Torrent Filmes HD'}.get(urllib.parse.urlparse(page).hostname,'Planeta Filmes')), 'imagem':imagem, 'versao':q.get('dn', [''])[0], 'hash':hash_, 'torrent_v2':torrent_v2, 'link':link})
     result.extend(animefire_direto.listar())
     result=imdb_dados.aplicar(tmdb_dados.enriquecer(result))
+    for item in result:
+        if item.get('embedy_url') or item.get('embedy_serie'):
+            caminho=item.get('embedy_url') or item['pagina']
+            partes=urllib.parse.urlsplit(caminho).path.split('/')
+            serie=item.get('embedy_serie') or len(partes)==5
+            item['tipo']='tv' if serie else 'movie'
+            ident=partes[-3] if serie else partes[-1]
+            if ident.startswith('tt'):item['imdb_id']=ident
     try:
         with LOCK:ativos=json.loads(api('torrents/info'))
         aliases={}
@@ -421,45 +449,23 @@ def compor_episodios(item,versions,videos,metadata,historico, paginas=None):
             if hist and (not dest['historico'] or hist['atualizado']>dest['historico']['atualizado']):dest['historico']=hist
     return [groups[k] for k in sorted(groups)]
 
-CATALOGO_WEB_LOCK=threading.Lock()
-CATALOGO_WEB_SNAPSHOTS={}
 TAMANHO_PAGINA_WEB=48
-BUSCA_LOCK=threading.Lock()
-BUSCA_TMBD_CACHE={}
 
-def aliases_tmdb(termo):
-    termo=catalogo_grupos.normal(termo)
-    if len(termo)<3 or not tmdb_dados.KEY:return set()
-    with BUSCA_LOCK:
-        salvo=BUSCA_TMBD_CACHE.get(termo)
-        if salvo and salvo[0]>time.monotonic():return salvo[1]
-    try:
-        params=urllib.parse.urlencode({'query':termo,'language':'pt-BR','include_adult':'false','api_key':tmdb_dados.KEY})
-        req=urllib.request.Request('https://api.themoviedb.org/3/search/multi?'+params,headers={'Accept':'application/json','User-Agent':'CatalogoPessoal/1.0'})
-        with urllib.request.urlopen(req,timeout=4) as resposta:dados=json.load(resposta)
-        nomes=set()
-        for x in dados.get('results',[]):
-            if x.get('media_type') not in ('movie','tv'):continue
-            variantes=[catalogo_grupos.normal(x.get(k) or '') for k in ('title','original_title','name','original_name')]
-            if any(termo in v for v in variantes):nomes.update(v for v in variantes if v)
-        with BUSCA_LOCK:
-            if len(BUSCA_TMBD_CACHE)>=128:BUSCA_TMBD_CACHE.pop(next(iter(BUSCA_TMBD_CACHE)))
-            BUSCA_TMBD_CACHE[termo]=(time.monotonic()+3600,nomes)
-        return nomes
-    except (OSError,ValueError,KeyError):return set()
-
-def grupo_busca(group,termo,aliases,cache):
+def grupo_busca(group,termo,cache):
     if not termo:return True
+    nomes=set()
+    campos=set()
     for x in group:
         info=cache.get(x.get('pagina',''),{})
-        nomes=[x.get('nome',''),info.get('titulo',''),info.get('titulo_original','')]
-        if any(termo in catalogo_grupos.normal(n or '') or catalogo_grupos.normal(catalogo_grupos.nome_base(n or '')) in aliases for n in nomes if n):return True
-        campos=[x.get('fonte',''),x.get('idioma',''),x.get('qualidade',''),x.get('formato',''),x.get('versao',''),x.get('episodio',''),info.get('sinopse',''),info.get('data','')]
-        campos.extend(x.get('generos') or []);campos.extend(info.get('generos') or [])
-        for nome_ator, personagem in info.get('elenco_busca', ()):
-            campos.extend((nome_ator, personagem))
-        if any(termo in catalogo_grupos.normal(str(v or '')) for v in campos if v):return True
-    return False
+        nomes.update((x.get('nome'),info.get('titulo'),info.get('titulo_original')))
+        campos.update(x.get(k) for k in ('fonte','idioma','qualidade','formato','versao','episodio'))
+        campos.update(info.get(k) for k in ('sinopse','data'))
+        campos.update(x.get('generos') or ())
+        campos.update(info.get('generos') or ())
+        campos.update(valor for par in info.get('elenco_busca', ()) for valor in par)
+    normal=catalogo_grupos.normal
+    return any(termo in normal(str(valor)) for valor in nomes if valor) or any(
+        termo in normal(str(valor)) for valor in campos if valor)
 
 ATOR_CACHE={}
 def obras_ator(ator):
@@ -510,58 +516,58 @@ def grupo_tipo(group,tipo):
     if not tipos:tipos={catalogo_grupos.tipo(x) for x in group}
     return tipo in tipos
 
-def catalogo_web_snapshot(termo,genero,ordem,ator='',somente_favoritos=False,streaming='',tipo=''):
+def catalogo_pagina(params,offset,tamanho,roku=False):
+    tipo=params.get('tipo',[''])[0]
+    ordem=params.get('ordem',['nome'])[0]
     if tipo not in ('','movie','tv'):raise ValueError('Tipo inválido')
-    entries=itens_catalogo();groups,_=grupos_catalogo(entries);generos={'anime':'Anime'};obras=obras_ator(ator);guardadas=favoritos.paginas() if somente_favoritos else set()
-    termo=catalogo_grupos.normal(termo);aliases=aliases_tmdb(termo) if termo else set()
-    with tmdb_dados.LOCK:cache_tmdb=tmdb_dados.CACHE.copy()
+    if ordem not in ('nome','nota','data'):raise ValueError('Ordenação inválida')
+    termo=catalogo_grupos.normal(params.get('busca',[''])[0][:200])
+    genero=params.get('genero',[''])[0][:30]
+    ator=params.get('ator',[''])[0].strip()[:120]
+    if genero=='adam_driver':ator='Adam Driver';genero=''
+    streaming=params.get('streaming',[''])[0][:30]
+    saga=params.get('saga',[''])[0][:40]
+    apenas_favoritos=params.get('favoritos',['0'])[0]=='1'
+    guardadas=favoritos.datas() if apenas_favoritos else {}
+    groups,_=grupos_catalogo(itens_catalogo())
+    with tmdb_dados.LOCK:cache_tmdb=tmdb_dados.CACHE.copy() if termo or saga else {}
+    obras=obras_ator(ator)
     originais,streaming_carregando,streaming_erro=streaming_catalogo.dados(streaming)
-    for group in groups:
-        if grupo_e_anime(group):continue
-        for x in group:
-            for gid,nome in zip(x.get('genero_ids') or [],x.get('generos') or []):generos[str(gid)]=nome
+    generos={'anime':'Anime'} if offset==0 and not roku else {}
+    listar_generos=bool(generos)
     selecionados=[]
     for group in groups:
-        x=group[0];nome=nome_grupo(group)
-        if somente_favoritos and not favoritos.contem(group,guardadas):continue
-        if not grupo_busca(group,termo,aliases,cache_tmdb):continue
-        if not grupo_genero(group,genero):continue
-        if not grupo_tipo(group,tipo):continue
+        if listar_generos and not grupo_e_anime(group):
+            for x in group:
+                for gid,nome in zip(x.get('genero_ids') or (),x.get('generos') or ()):
+                    generos[str(gid)]=nome
+        adicionado=favoritos.adicionado_em(group,guardadas) if apenas_favoritos else None
+        if apenas_favoritos and adicionado is None:continue
+        if not grupo_genero(group,genero) or not grupo_tipo(group,tipo):continue
+        if not grupo_busca(group,termo,cache_tmdb):continue
+        if not sagas_catalogo.corresponde(group,saga,cache_tmdb):continue
         if not grupo_ator(group,ator,obras):continue
         if streaming and not streaming_catalogo.corresponde(group,originais):continue
-        selecionados.append((nome,group))
+        selecionados.append((nome_grupo(group),group,adicionado))
     selecionados.sort(key=lambda c:(c[0].casefold(),c[1][0]['fonte'],c[1][0]['pagina']))
-    if ordem=='nota':selecionados.sort(key=lambda c:(c[1][0].get('nota') is not None,c[1][0].get('nota') or 0),reverse=True)
+    if apenas_favoritos:selecionados.sort(key=lambda c:c[2],reverse=True)
+    elif ordem=='nota':selecionados.sort(key=lambda c:(c[1][0].get('nota') is not None,c[1][0].get('nota') or 0),reverse=True)
     elif ordem=='data':selecionados.sort(key=lambda c:c[1][0].get('data') or '',reverse=True)
-    paginas=[]
-    for inicio in range(0,len(selecionados),TAMANHO_PAGINA_WEB):
-        cards=[]
-        for nome, group in selecionados[inicio:inicio+TAMANHO_PAGINA_WEB]:
-            versions=[{k:v for k,v in x.items() if k!='link'} for x in group]
-            versions[0]['nome']=nome
-            cards.append({'versoes':versions,'repetido':False})
-        paginas.append(zlib.compress(json.dumps(cards,ensure_ascii=False,separators=(',',':')).encode('utf-8'),1))
-    token=secrets.token_urlsafe(18);now=time.monotonic()
-    with CATALOGO_WEB_LOCK:
-        for k in [k for k,v in CATALOGO_WEB_SNAPSHOTS.items() if v['expira']<now]:CATALOGO_WEB_SNAPSHOTS.pop(k,None)
-        if len(CATALOGO_WEB_SNAPSHOTS)>=32:CATALOGO_WEB_SNAPSHOTS.pop(min(CATALOGO_WEB_SNAPSHOTS,key=lambda k:CATALOGO_WEB_SNAPSHOTS[k]['expira']))
-        CATALOGO_WEB_SNAPSHOTS[token]={'paginas':paginas,'total':len(selecionados),'generos':generos,'expira':now+600,'streaming_carregando':streaming_carregando,'streaming_erro':bool(streaming_erro)}
-    return token
-
-def catalogo_web_pagina(token,offset):
-    with CATALOGO_WEB_LOCK:
-        snap=CATALOGO_WEB_SNAPSHOTS.get(token)
-        if not snap or snap['expira']<time.monotonic():raise ValueError('A lista expirou; atualize o catálogo.')
-        snap['expira']=time.monotonic()+600
-    total=snap['total'];end=min(offset+TAMANHO_PAGINA_WEB,total)
     cards=[]
-    if offset<end:
-        primeira, deslocamento = divmod(offset,TAMANHO_PAGINA_WEB)
-        ultima = (end-1)//TAMANHO_PAGINA_WEB
-        for bloco in snap['paginas'][primeira:ultima+1]:
-            cards.extend(json.loads(zlib.decompress(bloco)))
-        cards=cards[deslocamento:deslocamento+end-offset]
-    return {'token':token,'cards':cards,'proximo':end if end<total else None,'total':total,'generos':snap['generos'] if offset==0 else {},'streaming_carregando':snap['streaming_carregando'],'streaming_erro':snap['streaming_erro']}
+    for nome,group,_ in selecionados[offset:offset+tamanho]:
+        x=group[0]
+        if roku:
+            card={k:x.get(k) for k in ('pagina','fonte','imagem','nota','data','tipo')}
+            card.update(nome=nome,total=sum(not y.get('redecanais_metadados') for y in group),
+                        generos=x.get('generos') or [],genero_ids=x.get('genero_ids') or [])
+        else:
+            card={'versoes':[{'nome':nome, **{k:x.get(k) for k in ('pagina','fonte','imagem','id','hash','animefire_titulo')}}],'repetido':False}
+        cards.append(card)
+    total=len(selecionados)
+    mais=offset+tamanho<total
+    dados={'total':total,'streaming_carregando':streaming_carregando,'streaming_erro':bool(streaming_erro)}
+    if roku:return dict(dados,itens=cards,pagina=offset//tamanho,mais=mais)
+    return dict(dados,cards=cards,proximo=offset+tamanho if mais else None,generos=generos)
 
 def disponibilidade_qbittorrent():
     with LOCK:ativos=json.loads(api('torrents/info'))
@@ -682,54 +688,130 @@ progress{accent-color:#ad88dc}.acoes .excluir{background:#684782}.tabs button.at
 
 .filtros-ativos{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:7px auto 0;max-width:1500px}
 .filtros-ativos[hidden],body.ficha-aberta .filtros-ativos{display:none}
+@media(min-width:651px) and (max-width:950px){.barra-catalogo{flex-wrap:wrap}.barra-catalogo input{flex-basis:100%}.barra-catalogo .filtros{max-width:100%;flex-wrap:wrap}}
 .filtros-ativos span,.filtros-ativos button{margin:0;padding:5px 10px;border-radius:7px;background:#46375f;font-size:.8rem}
 .filtros-ativos button{min-height:34px}
 .filtros-ativos button:focus-visible{outline:2px solid #d9baff;outline-offset:1px}
 .filtros-ativos .limpar-filtros{background:transparent;border:1px solid #80689c}
+
+#saga-abrir{margin:0;background:#46375f;padding:7px 12px;white-space:nowrap}
+#saga-modal{width:min(94vw,920px);max-height:86vh;padding:18px}
+.saga-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.saga-card{display:flex;flex-direction:column;align-items:stretch;margin:0;padding:0;overflow:hidden;background:#46375f;text-align:left}
+.saga-card .art{width:100%;box-shadow:none}
+.saga-card span{padding:9px;line-height:1.3}
+.saga-card[aria-pressed="true"]{outline:2px solid #d9baff}
+.saga-card:focus-visible,#saga-abrir:focus-visible{outline:2px solid #f0deff;outline-offset:2px}
+#saga-remover{margin:0 0 12px;background:#46375f}
+
+.energia-pc{margin-top:14px;border-top:1px solid #594b73;padding-top:10px}
+.energia-pc>summary{display:inline-block;margin-bottom:8px}
+.energia-pc label{display:block;margin:6px 0;font-size:.85rem}
+.energia-pc input{padding:7px 10px}
+.energia-pc .acoes{margin-top:10px}
+.energia-pc [hidden]{display:none}
+#energia-cancelar{background:#57466f}
+.importacoes{margin-block:8px}.importacoes summary{cursor:pointer}
+.importacao-linha{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;padding:7px 0;border-bottom:1px solid #544465}
+.importacao-linha small{grid-column:1/-1}.importacao-linha button{min-width:82px}
 </style>
-<header><div class="cabecalho-topo"><h1 class="marca-draquina"><img src="/draquina-gatos.jpg" alt="As gatas da Draquinhaflix"><span>Draquinhaflix</span><small>🐾</small></h1><nav class="tabs" aria-label="Navegação principal"><button id="aba-catalogo" class="ativo">Catálogo</button><button id="aba-favoritos">Favoritos</button><button id="aba-continuar">Continuar assistindo</button><button id="aba-downloads">Downloads</button><button id="aba-biblioteca">Vídeos baixados</button></nav><details class="menu-servidor"><summary>Servidor</summary><div class="painel-servidor"><button id="atualizar-repositorio" type="button">Buscar novos títulos</button><button id="revisar-seeds" type="button">Revisar torrents com 0 seeds</button><div class="reserva-controle"><label for="reserva-segundos">Reserva de reprodução (segundos)</label><div class="acoes"><input id="reserva-segundos" type="number" min="30" max="300" step="1" inputmode="numeric"><button id="salvar-reserva" type="button">Alterar</button></div><small id="reserva-status" role="status">De 30 a 300 segundos.</small></div><p><small id="espaco-livre" role="status"></small></p><p><small id="estado-repositorio" role="status"></small></p><p><button id="pausar-redecanais" type="button" disabled>Pausar importação do RedeCanais</button></p><p><small id="estado-redecanais" role="status"></small></p><p><small id="estado-titulo" role="status"></small></p></div></details></div><div class="barra-catalogo"><input id="busca" placeholder="Buscar título, ator, gênero..." aria-label="Buscar título, ator ou gênero" autocomplete="off"><div class="filtros"><label>Ordenar <select id="ordenar"><option value="nome">Nome</option><option value="nota">Nota IMDb</option><option value="data">Lançamento</option></select></label><label>Tipo <select id="tipo"><option value="">Todos</option><option value="tv">Séries</option><option value="movie">Filmes</option></select></label><label>Gênero <select id="genero"><option value="">Todos</option></select></label><label>Streaming <select id="streaming"><option value="">Todos</option><option value="netflix">Netflix</option><option value="prime">Prime Video</option><option value="disney">Disney+</option><option value="apple">Apple TV+</option><option value="max">Max</option></select></label></div></div><div id="filtros-ativos" class="filtros-ativos" aria-label="Filtros ativos" hidden></div></header><main><div id="msg"></div><section id="continuar-area" hidden><h2>Favoritos</h2><div id="continuar-cards" class="continuar-grid"></div></section><section id="ficha-pagina" class="ficha" hidden></section><div id="catalogo-area"><p><small id="total">Pantufando 🐾</small></p><div class="grid" id="lista"></div><div id="sentinela-catalogo" style="height:1px"></div><p id="estado-carregamento" role="status"></p><button id="carregar-mais" type="button" hidden>Carregar mais</button></div></main><footer><a href="https://www.themoviedb.org/"><img src="/tmdb-logo.svg" alt="TMDB" style="width:80px;height:auto;vertical-align:middle"></a> · This product uses the TMDB API but is not endorsed or certified by TMDB.</footer><dialog id="modal"><h2 id="modal-titulo"></h2><div id="opcoes"></div><button class="fechar" id="fechar">Fechar</button></dialog><dialog id="player-modal"><h2 id="player-titulo"></h2><p id="player-info"></p><video id="video" controls playsinline preload="metadata" style="width:100%;background:black"></video><div class="acoes"><label>Legenda <select id="legenda-selecionada"><option value="">Sem legenda</option></select></label><label>Ajuste (segundos) <input id="legenda-ajuste" type="number" min="-600" max="600" step="0.5" value="0" style="width:80px"></label></div><button id="player-inicio" type="button" class="fechar">Começar do zero</button><button id="player-fechar" class="fechar">Fechar player</button></dialog><script src="/hls.min.js"></script><script>
+<header><div class="cabecalho-topo"><h1 class="marca-draquina"><img src="/draquina-gatos.jpg" alt="As gatas da Draquinhaflix"><span>Draquinhaflix</span><small>🐾</small></h1><nav class="tabs" aria-label="Navegação principal"><button id="aba-catalogo" class="ativo">Catálogo</button><button id="aba-favoritos">Favoritos</button><button id="aba-continuar">Continuar assistindo</button><button id="aba-downloads">Downloads</button><button id="aba-biblioteca">Vídeos baixados</button></nav><details class="menu-servidor"><summary>Servidor</summary><div class="painel-servidor"><button id="atualizar-repositorio" type="button">Buscar novos títulos</button><button id="revisar-seeds" type="button">Revisar torrents com 0 seeds</button><div class="reserva-controle"><label for="reserva-segundos">Reserva de reprodução (segundos)</label><div class="acoes"><input id="reserva-segundos" type="number" min="30" max="300" step="1" inputmode="numeric"><button id="salvar-reserva" type="button">Alterar</button></div><small id="reserva-status" role="status">De 30 a 300 segundos.</small></div><p><small id="espaco-livre" role="status"></small></p><p><small id="estado-repositorio" role="status"></small></p><details class="importacoes"><summary>Importações</summary><div id="controles-importacao"></div><small id="aviso-importacao" role="status"></small></details><p><small id="estado-titulo" role="status"></small></p><details class="energia-pc" id="energia-pc"><summary>Energia do PC</summary><label for="energia-minutos">Desligar em quantos minutos?</label><input id="energia-minutos" type="number" min="1" step="1" inputmode="numeric" value="30"><div class="acoes"><button id="energia-agendar" type="button">Agendar desligamento</button><button id="energia-agora" type="button">Desligar agora</button><button id="energia-cancelar" type="button" hidden>Cancelar desligamento</button></div><p><small id="energia-status" role="status"></small></p></details></div></details></div><div class="barra-catalogo"><input id="busca" placeholder="Buscar título, ator, gênero..." aria-label="Buscar título, ator ou gênero" autocomplete="off"><div class="filtros"><label>Ordenar <select id="ordenar"><option value="nome">Nome</option><option value="nota">Nota IMDb</option><option value="data">Lançamento</option></select></label><label>Tipo <select id="tipo"><option value="">Todos</option><option value="tv">Séries</option><option value="movie">Filmes</option></select></label><label>Gênero <select id="genero"><option value="">Todos</option></select></label><label>Streaming <select id="streaming"><option value="">Todos</option><option value="netflix">Netflix</option><option value="prime">Prime Video</option><option value="disney">Disney+</option><option value="apple">Apple TV+</option><option value="max">Max</option></select></label><button id="saga-abrir" type="button" aria-haspopup="dialog">Sagas</button><select id="saga" hidden aria-label="Saga selecionada"><option value="">Todas</option></select></div></div><div id="filtros-ativos" class="filtros-ativos" aria-label="Filtros ativos" hidden></div></header><main><div id="msg"></div><section id="continuar-area" hidden><h2>Favoritos</h2><div id="continuar-cards" class="continuar-grid"></div></section><section id="ficha-pagina" class="ficha" hidden></section><div id="catalogo-area"><p><small id="total">Pantufando 🐾</small></p><div class="grid" id="lista"></div><div id="sentinela-catalogo" style="height:1px"></div><p id="estado-carregamento" role="status"></p><button id="carregar-mais" type="button" hidden>Carregar mais</button></div></main><footer><a href="https://www.themoviedb.org/"><img src="/tmdb-logo.svg" alt="TMDB" style="width:80px;height:auto;vertical-align:middle"></a> · This product uses the TMDB API but is not endorsed or certified by TMDB.</footer><dialog id="saga-modal" aria-labelledby="saga-titulo"><h2 id="saga-titulo">Sagas</h2><div id="saga-cards" class="saga-cards"></div><form method="dialog"><button class="fechar">Fechar</button></form></dialog><dialog id="modal"><h2 id="modal-titulo"></h2><div id="opcoes"></div><button class="fechar" id="fechar">Fechar</button></dialog><dialog id="player-modal"><h2 id="player-titulo"></h2><p id="player-info"></p><video id="video" controls playsinline preload="metadata" style="width:100%;background:black"></video><div class="acoes"><label>Legenda <select id="legenda-selecionada"><option value="">Sem legenda</option></select></label><label>Ajuste (segundos) <input id="legenda-ajuste" type="number" min="-600" max="600" step="0.5" value="0" style="width:80px"></label></div><button id="player-inicio" type="button" class="fechar">Começar do zero</button><button id="player-fechar" class="fechar">Fechar player</button></dialog><script src="/hls.min.js"></script><script>
 let itens=[], downloads={}, streams={}, biblioteca=[], aba='catalogo'; const lista=document.querySelector('#lista'), msg=document.querySelector('#msg');
 function generosLista(){let sel=document.querySelector('#genero'),anterior=sel.value,map=new Map();for(let x of itens){if(x.anime)continue;(x.genero_ids||[]).forEach((id,i)=>map.set(String(id),(x.generos||[])[i]||String(id)))}let op=[...map.entries()].sort((a,b)=>a[1].localeCompare(b[1],'pt-BR'));sel.replaceChildren(new Option('Todos',''),new Option('Anime','anime'));for(let [id,nome] of op)sel.add(new Option(nome,id));sel.add(new Option('Adam Driver','adam_driver'));sel.value=anterior}function ordenarGrupos(grupos){let o=document.querySelector('#ordenar').value;grupos.sort((a,b)=>{let x=a[0],y=b[0];if(o==='nota'){if(x.nota==null||y.nota==null){if(x.nota!=null)return -1;if(y.nota!=null)return 1}else if(x.nota!==y.nota)return y.nota-x.nota}if(o==='data'){if(!x.data||!y.data){if(x.data)return -1;if(y.data)return 1}else if(x.data!==y.data)return y.data.localeCompare(x.data)}return (x.nome||x.titulo).localeCompare(y.nome||y.titulo,'pt-BR')});return grupos}
 async function atualizar(){if(aba==='catalogo'){try{let r=await fetch('/api/catalogo-status');if(r.ok)downloads=await r.json()}catch(e){}return}try{let r=await fetch('/api/lista');if(!r.ok)throw Error(await r.text());let d=await r.json();itens=d.itens;downloads=d.downloads;streams=d.streams||{};generosLista();msg.textContent='';render()}catch(e){msg.textContent='Não foi possível atualizar: '+e.message}}
 async function atualizarEspaco(){try{let r=await fetch('/api/espaco');if(!r.ok)throw Error();let d=await r.json();let g=n=>(n/1073741824).toFixed(1);document.querySelector('#espaco-livre').textContent='Servidor ('+d.servidor.caminho+'): '+g(d.servidor.livre)+' GB livres · Vídeos ('+d.videos.caminho+'): '+g(d.videos.livre)+' GB livres'}catch(e){document.querySelector('#espaco-livre').textContent='Espaço livre indisponível'}}atualizarEspaco();setInterval(atualizarEspaco,60000);
-const botaoRedeCanais=document.querySelector('#pausar-redecanais');
-const avisoRedeCanais=document.querySelector('#estado-redecanais');
-let estadoRedeCanais=null,alterandoRedeCanais=false;
-function mostrarEstadoRedeCanais(d){
-    estadoRedeCanais=d||null;
-    botaoRedeCanais.textContent=d?.pausada?'Continuar importação do RedeCanais':'Pausar importação do RedeCanais';
-    botaoRedeCanais.disabled=alterandoRedeCanais||!d||d.estado==='pausando';
-    avisoRedeCanais.textContent=d?.mensagem||'Status da importação indisponível.';
-}
-botaoRedeCanais.onclick=async()=>{
-    if(!estadoRedeCanais||alterandoRedeCanais)return;
-    alterandoRedeCanais=true;
-    botaoRedeCanais.disabled=true;
-    try{
-        const d=await pedido('/api/redecanais/importacao',{pausada:!estadoRedeCanais.pausada});
-        alterandoRedeCanais=false;
-        mostrarEstadoRedeCanais(d);
-    }catch(e){
-        alterandoRedeCanais=false;
-        botaoRedeCanais.disabled=false;
-        avisoRedeCanais.textContent='Não foi possível alterar a importação: '+e.message;
+const controlesImportacao=document.querySelector('#controles-importacao');
+const avisoImportacao=document.querySelector('#aviso-importacao');
+const importacoesEmAlteracao=new Set(), elementosImportacao=new Map();
+function mostrarControlesImportacao(dados){
+    for(const d of dados||[]){
+        if(importacoesEmAlteracao.has(d.id))continue;
+        let item=elementosImportacao.get(d.id);
+        if(!item){
+            const linha=document.createElement('div');linha.className='importacao-linha';
+            const nome=document.createElement('span');nome.textContent=d.nome;
+            const controle=document.createElement('button');controle.type='button';
+            const estado=document.createElement('small');
+            linha.append(nome,controle,estado);controlesImportacao.append(linha);
+            item={controle,estado};elementosImportacao.set(d.id,item);
+        }
+        const {controle,estado}=item;
+        controle.textContent=d.pausada?'Continuar':'Pausar';
+        controle.setAttribute('aria-label',controle.textContent+' importação de '+d.nome);
+        controle.disabled=d.estado==='pausando';
+        estado.textContent=d.mensagem;
+        controle.onclick=async()=>{
+            if(importacoesEmAlteracao.has(d.id))return;
+            importacoesEmAlteracao.add(d.id);controle.disabled=true;avisoImportacao.textContent='';
+            try{
+                const atualizado=await pedido('/api/importacoes',{fonte:d.id,pausada:!d.pausada});
+                importacoesEmAlteracao.delete(d.id);
+                mostrarControlesImportacao([atualizado]);
+            }catch(e){
+                importacoesEmAlteracao.delete(d.id);controle.disabled=false;
+                avisoImportacao.textContent='Não foi possível alterar '+d.nome+'. '+e.message;
+            }
+        };
     }
-};
+}
 async function estadoRepositorio(){
     try{
         const r=await fetch('/api/atualizacao');
         if(!r.ok)throw Error(await r.text());
         const d=await r.json();
-        document.querySelector('#estado-repositorio').textContent='Planeta: '+d.planeta.mensagem+' · BaixeTorrent: '+d.baixe.mensagem+' · AnimesTorrents: '+d.anime.mensagem+' · Torrent Filmes HD: '+d.torrenthd.mensagem+' · FilmeFlix: '+d.filmeflix.mensagem+' · AnimeFire: '+d.animefire.mensagem;
-        if(!alterandoRedeCanais)mostrarEstadoRedeCanais(d.redecanais);
+        document.querySelector('#estado-repositorio').textContent='Planeta: '+d.planeta.mensagem+' · BaixeTorrent: '+d.baixe.mensagem+' · AnimesTorrents: '+d.anime.mensagem+' · Torrent Filmes HD: '+d.torrenthd.mensagem+' · FilmeFlix: '+d.filmeflix.mensagem+' · AnimeFire: '+d.animefire.mensagem+(d.embedy?' · EmbedyPlayer: '+d.embedy.mensagem:'');
+        mostrarControlesImportacao(d.controles);
     }catch(e){
         document.querySelector('#estado-repositorio').textContent='Não foi possível consultar atualização: '+e.message;
     }
 }
+const painelEnergia=document.querySelector('#energia-pc');
+const minutosEnergia=document.querySelector('#energia-minutos');
+const estadoEnergia=document.querySelector('#energia-status');
+const cancelarEnergia=document.querySelector('#energia-cancelar');
+const botoesEnergia=[document.querySelector('#energia-agendar'),document.querySelector('#energia-agora'),cancelarEnergia];
+let energiaOcupada=false;
+function mostrarEnergia(d){
+    cancelarEnergia.hidden=!d.quando;
+    const horario=d.quando?new Date(d.quando*1000).toLocaleString('pt-BR'):'';
+    estadoEnergia.textContent=d.erro||(d.executando?'Desligamento solicitado ao Windows.':horario?'Desligamento agendado para '+horario+'.':'Nenhum desligamento agendado.');
+}
+async function consultarEnergia(){
+    if(!painelEnergia.open||energiaOcupada)return;
+    try{
+        const r=await fetch('/api/energia-pc');
+        if(!r.ok)throw Error();
+        const d=await r.json();
+        if(!energiaOcupada)mostrarEnergia(d);
+    }catch(e){estadoEnergia.textContent='Não foi possível consultar o desligamento.'}
+}
+async function alterarEnergia(acao){
+    if(energiaOcupada)return;
+    const minutos=minutosEnergia.valueAsNumber;
+    if(acao==='agendar'&&(!minutosEnergia.validity.valid||!Number.isSafeInteger(minutos)||minutos<1)){
+        estadoEnergia.textContent='Informe um número inteiro de minutos maior que zero.';
+        minutosEnergia.focus();
+        return;
+    }
+    if(acao==='agora'&&!confirm('Desligar o PC que hospeda a Draquinhaflix? A reprodução e as tarefas em andamento serão interrompidas.'))return;
+    if(acao==='agendar'&&!confirm('Desligar o PC em '+minutos+' min? Este horário substitui qualquer agendamento feito pelo site.'))return;
+    energiaOcupada=true;
+    for(const botao of botoesEnergia)botao.disabled=true;
+    try{
+        mostrarEnergia(await pedido('/api/energia-pc',{acao,minutos:acao==='agendar'?minutos:null}));
+    }catch(e){estadoEnergia.textContent=e.message}
+    finally{
+        energiaOcupada=false;
+        for(const botao of botoesEnergia)botao.disabled=false;
+    }
+}
+for(const [i,acao] of ['agendar','agora','cancelar'].entries())botoesEnergia[i].onclick=()=>alterarEnergia(acao);
+painelEnergia.addEventListener('toggle',consultarEnergia);
+setInterval(consultarEnergia,5000);
 async function carregarReserva(){try{let r=await fetch('/api/reserva-streaming');if(!r.ok)throw Error();let d=await r.json();document.querySelector('#reserva-segundos').value=d.segundos}catch(e){document.querySelector('#reserva-status').textContent='Não foi possível consultar a reserva.'}}
 document.querySelector('#salvar-reserva').onclick=async()=>{let input=document.querySelector('#reserva-segundos'),status=document.querySelector('#reserva-status');if(!input.validity.valid||!input.value){status.textContent='Informe um número inteiro de 30 a 300 segundos.';return}try{let d=await pedido('/api/reserva-streaming',{segundos:Number(input.value)});input.value=d.segundos;status.textContent='Reserva salva: '+d.segundos+' segundos. Vale para novas reproduções.'}catch(e){status.textContent='Não foi possível salvar: '+e.message}};carregarReserva();
 document.querySelector('#atualizar-repositorio').onclick=async()=>{try{let r=await fetch('/api/atualizar-repositorio',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw Error(await r.text());await estadoRepositorio()}catch(e){document.querySelector('#estado-repositorio').textContent='Erro: '+e.message}};estadoRepositorio();setInterval(estadoRepositorio,5000);
-function mudarAba(nome){document.body.classList.remove('ficha-aberta');document.querySelector('#ficha-pagina').hidden=true;document.querySelector('#catalogo-area').hidden=false;document.querySelector('#continuar-area').hidden=nome!=='catalogo';if(nome!==aba){geracaoCatalogo++;if(controladorCatalogo)controladorCatalogo.abort();botaoMais.hidden=true;estadoCarga.textContent=''}aba=nome;document.querySelector('#aba-catalogo').classList.toggle('ativo',nome==='catalogo');document.querySelector('#aba-favoritos').classList.toggle('ativo',nome==='favoritos');document.querySelector('#aba-continuar').classList.toggle('ativo',nome==='continuar');document.querySelector('#aba-downloads').classList.toggle('ativo',nome==='downloads');document.querySelector('#aba-biblioteca').classList.toggle('ativo',nome==='biblioteca');if(nome==='continuar')mostrarContinuar();else if(nome==='biblioteca')carregarBiblioteca();else if(nome==='downloads')atualizar();else iniciarCatalogo()}
+function mudarAba(nome){document.body.classList.remove('ficha-aberta');document.querySelector('#ficha-pagina').hidden=true;document.querySelector('#catalogo-area').hidden=false;document.querySelector('#continuar-area').hidden=nome!=='catalogo';if(nome!==aba){geracaoCatalogo++;if(controladorCatalogo)controladorCatalogo.abort();botaoMais.hidden=true;estadoCarga.textContent=''}aba=nome;document.querySelector('#ordenar').closest('label').style.display=nome==='favoritos'?'none':'';mostrarFiltrosAtivos();document.querySelector('#aba-catalogo').classList.toggle('ativo',nome==='catalogo');document.querySelector('#aba-favoritos').classList.toggle('ativo',nome==='favoritos');document.querySelector('#aba-continuar').classList.toggle('ativo',nome==='continuar');document.querySelector('#aba-downloads').classList.toggle('ativo',nome==='downloads');document.querySelector('#aba-biblioteca').classList.toggle('ativo',nome==='biblioteca');if(nome==='continuar')mostrarContinuar();else if(nome==='biblioteca')carregarBiblioteca();else if(nome==='downloads')atualizar();else {iniciarCatalogo();if(nome==='catalogo')carregarContinuar()}}
 document.querySelector('#aba-favoritos').onclick=()=>mudarAba('favoritos');document.querySelector('#aba-continuar').onclick=()=>mudarAba('continuar');document.querySelector('#aba-biblioteca').onclick=()=>mudarAba('biblioteca');document.querySelector('#aba-catalogo').onclick=()=>mudarAba('catalogo');document.querySelector('#aba-downloads').onclick=()=>mudarAba('downloads');
 function estado(t){if(t.progress>=1&&t.extracao?.estado==='em_andamento')return 'Extraindo arquivos';if(t.progress>=1&&t.extracao?.estado==='erro')return 'Erro ao extrair: '+t.extracao.mensagem;let st=t.state||'';if(st.startsWith('stopped')||st.startsWith('paused'))return 'Pausado';if(st==='metaDL'||st==='forcedMetaDL')return 'Buscando metadados';if(st.toLowerCase().includes('error')||st==='missingFiles')return 'Erro no download';if(t.progress>=1)return 'Concluído';if(st.toLowerCase().includes('stalled'))return 'Aguardando fontes';return 'Em andamento'}
 async function acao(item,tipo,botao){if(tipo==='excluir'&&!confirm('Excluir este download e apagar os arquivos baixados do PC? Esta ação pode ser irreversível.'))return;botao.disabled=true;try{let r=await fetch('/api/controle',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hash:item.hash,acao:tipo})});let d=await r.json();if(!r.ok)throw Error(d.erro||'Falha no qBittorrent');await atualizar();if(fichaAtual)await recarregarFicha(fichaAtual)}catch(e){alert(e.message);botao.disabled=false}}
@@ -861,7 +943,8 @@ function render(){
  if(aba==='downloads'&&t){status.textContent=estado(t)+' · '+Math.floor(t.progress*100)+'%'+(t.erro?' · '+t.erro:'');body.append(status);let info=document.createElement('small');info.textContent=descricao(item);body.append(info);let p=document.createElement('progress');p.max=1;p.value=t.progress;body.append(p);let grupo=document.createElement('div');grupo.className='acoes';let pausado=(t.state||'').startsWith('stopped')||(t.state||'').startsWith('paused');let b=document.createElement('button');b.textContent=pausado?'Continuar':'Pausar';b.onclick=()=>acao(item,pausado?'continuar':'pausar',b);let del=document.createElement('button');del.className='excluir';del.textContent='Excluir';del.onclick=()=>acao(item,'excluir',del);grupo.append(b,del);body.append(grupo);if(t.progress>=1&&!item.direto){let arquivos=document.createElement('button');arquivos.textContent='Ver arquivos';arquivos.onclick=()=>mostrarArquivos(item);body.append(arquivos)}}
  else{let num=variantes.filter(v=>!!downloads[v.hash]).length;status.textContent=num?num+' versão(ões) adicionada(s)':variantes.length+' versão(ões) disponível(is)';body.append(status);let b=document.createElement('button');b.textContent='Baixar no PC';if(!item.animefire_titulo&&variantes.length===1&&downloads[item.hash]){b.textContent='Já adicionado';b.disabled=true}else b.onclick=()=>item.animefire_titulo?escolherAnimeFire(item):escolher(variantes);body.append(b);let assistir=document.createElement('button');assistir.textContent='Assistir';assistir.onclick=()=>item.animefire_titulo?escolherAnimeFire(item,'assistir'):escolher(variantes,'assistir');body.append(assistir);let detalhe=document.createElement('button');detalhe.textContent='Detalhes e elenco';detalhe.onclick=()=>detalhes(item);body.append(detalhe);let revisar=document.createElement('button');revisar.textContent='Atualizar este título';revisar.onclick=()=>revisarTitulo(item,revisar);body.append(revisar)}card.append(art,body);lista.append(card)}
 }
-let geracaoCatalogo=0,tokenCatalogo='',proximoCatalogo=0,carregandoCatalogo=false,controladorCatalogo=null,tempoBusca=null;
+let geracaoCatalogo=0,proximoCatalogo=0,carregandoCatalogo=false,controladorCatalogo=null,tempoBusca=null;
+const paginasExibidas=new Set();
 const sentinela=document.querySelector('#sentinela-catalogo'),estadoCarga=document.querySelector('#estado-carregamento'),botaoMais=document.querySelector('#carregar-mais');
 function mostrarGeneros(generos){let sel=document.querySelector('#genero'),old=sel.value;let opts=Object.entries(generos).sort((a,b)=>a[1].localeCompare(b[1],'pt-BR'));sel.replaceChildren(new Option('Todos',''));for(let [id,nome] of opts)sel.add(new Option(nome,id));sel.add(new Option('Adam Driver','adam_driver'));sel.value=old}
 function cardCatalogo(grupo){let item=grupo.versoes[0],card=document.createElement('div');card.className='card catalogo-card';card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label','Abrir '+item.nome);let art=document.createElement('div');art.className='art';if(item.imagem){let img=document.createElement('img');img.src=item.imagem;img.loading='lazy';img.alt='';img.onerror=()=>{img.remove();art.textContent='▶'};art.append(img)}else art.textContent='▶';let body=document.createElement('div');body.className='content';let name=document.createElement('div');name.className='name';name.textContent=item.nome.replace(/\s*\((?:19|20)\d{2}\)\s*$/,'')+(grupo.repetido?' ('+item.fonte+')':'');body.append(name);card.append(art,body);card.onclick=()=>abrirFicha(item);card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();abrirFicha(item)}};return card}
@@ -870,7 +953,7 @@ let fichaAtual=null;
 function botaoAcao(label,fn,container){let b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;container.append(b);return b}
 function texto(tag,valor,container,classe=''){let el=document.createElement(tag);el.textContent=valor;if(classe)el.className=classe;container.append(el);return el}
 function posicao(h){if(!h)return 'Ainda não assistido';let m=Math.floor((h.posicao||0)/60),d=Math.floor((h.duracao||0)/60);return (h.duracao&&h.posicao/h.duracao>=.9?'Assistido':'Parou em '+m+' min')+(d?' / '+d+' min':'')}
-async function carregarContinuar(){try{let r=await fetch('/api/catalogo-web?favoritos=1');if(!r.ok)return;let data=await r.json(),area=document.querySelector('#continuar-area'),box=document.querySelector('#continuar-cards');box.replaceChildren();for(let card of data.cards)box.append(cardCatalogo(card));area.hidden=aba!=='catalogo'||!data.cards.length||!document.querySelector('#ficha-pagina').hidden}catch(e){}}
+async function carregarContinuar(){try{let r=await fetch('/api/catalogo-web?'+new URLSearchParams({favoritos:'1',saga:document.querySelector('#saga').value}));if(!r.ok)return;let data=await r.json(),area=document.querySelector('#continuar-area'),box=document.querySelector('#continuar-cards');box.replaceChildren();for(let card of data.cards)box.append(cardCatalogo(card));area.hidden=aba!=='catalogo'||!data.cards.length||!document.querySelector('#ficha-pagina').hidden}catch(e){}}
 
 function escolherOuExecutar(versions,modo,retomar=false){if(!versions.length){alert('Nenhuma fonte identificada para este episódio.');return}escolher(versions,modo,retomar)}
 async function abrirFicha(item){
@@ -887,7 +970,7 @@ async function abrirFicha(item){
     try{await recarregarFicha(item)}
     catch(e){if(fichaAtual===item)texto('p',e.message,page)}
 }
-async function mostrarContinuar(){lista.replaceChildren();document.querySelector('#total').textContent='Pantufando 🐾';try{let r=await fetch('/api/continuar?'+new URLSearchParams({genero:document.querySelector('#genero').value,tipo:document.querySelector('#tipo').value,streaming:document.querySelector('#streaming').value}));if(!r.ok)throw Error('Não foi possível carregar a lista');let data=await r.json();if(aba!=='continuar')return;document.querySelector('#total').textContent=data.length+' títulos em andamento';for(let v of data){let x={nome:v.titulo.replace(/\s*\((?:19|20)\d{2}\)\s*$/,''),pagina:v.pagina,fonte:v.fonte,imagem:v.imagem};let card=cardCatalogo({versoes:[x],repetido:false});texto('small',(v.episodio||'')+' · '+posicao(v.historico),card.querySelector('.content'));let btn=document.createElement('button');btn.textContent='Remover da lista';btn.onclick=async e=>{e.stopPropagation();btn.disabled=true;try{await pedido('/api/continuar/remover',{pagina:v.pagina});await mostrarContinuar()}catch(err){btn.disabled=false;alert(err.message)}};card.querySelector('.content').append(btn);lista.append(card)}}catch(e){msg.textContent=e.message}}
+async function mostrarContinuar(){lista.replaceChildren();document.querySelector('#total').textContent='Pantufando 🐾';try{let r=await fetch('/api/continuar?'+new URLSearchParams({genero:document.querySelector('#genero').value,tipo:document.querySelector('#tipo').value,streaming:document.querySelector('#streaming').value,saga:document.querySelector('#saga').value}));if(!r.ok)throw Error('Não foi possível carregar a lista');let data=await r.json();if(aba!=='continuar')return;document.querySelector('#total').textContent=data.length+' títulos em andamento';for(let v of data){let x={nome:v.titulo.replace(/\s*\((?:19|20)\d{2}\)\s*$/,''),pagina:v.pagina,fonte:v.fonte,imagem:v.imagem};let card=cardCatalogo({versoes:[x],repetido:false});texto('small',(v.episodio||'')+' · '+posicao(v.historico),card.querySelector('.content'));let btn=document.createElement('button');btn.textContent='Remover da lista';btn.onclick=async e=>{e.stopPropagation();btn.disabled=true;try{await pedido('/api/continuar/remover',{pagina:v.pagina});await mostrarContinuar()}catch(err){btn.disabled=false;alert(err.message)}};card.querySelector('.content').append(btn);lista.append(card)}}catch(e){msg.textContent=e.message}}
 function voltarFicha(){document.body.classList.remove('ficha-aberta');fichaAtual=null;document.querySelector('#ficha-pagina').hidden=true;document.querySelector('#catalogo-area').hidden=false;if(aba==='favoritos'){iniciarCatalogo();return}if(aba==='continuar'){mostrarContinuar();return}carregarContinuar();if(sentinela.getBoundingClientRect().top<innerHeight+500)carregarPaginaCatalogo()}
 async function definirFavorito(item,ativo,botao){botao.disabled=true;try{await pedido('/api/favoritos',{pagina:item.pagina,ativo});await recarregarFicha(item);if(fichaAtual===item)document.querySelector('.ficha-favorito')?.focus()}catch(e){botao.disabled=false;alert(e.message)}}
 function menuFicha(actions){
@@ -1055,29 +1138,76 @@ function chaveHistorico(h){
     const m=((h?.episodio||'')+' '+(h?.arquivo||'')).match(/(?:S|T)(\d+)[ ._-]*E(\d+)/i);
     return m?[Number(m[1]),Number(m[2])]:null;
 }
-function iniciarCatalogo(){if(aba!=='catalogo'&&aba!=='favoritos')return;document.body.classList.remove('ficha-aberta');fichaAtual=null;document.querySelector('#ficha-pagina').hidden=true;document.querySelector('#catalogo-area').hidden=false;carregarContinuar();geracaoCatalogo++;if(controladorCatalogo)controladorCatalogo.abort();controladorCatalogo=new AbortController();tokenCatalogo='';proximoCatalogo=0;carregandoCatalogo=false;lista.replaceChildren();botaoMais.hidden=true;estadoCarga.textContent='';document.querySelector('#total').textContent='Pantufando 🐾';carregarPaginaCatalogo()}
-async function carregarPaginaCatalogo(){if((aba!=='catalogo'&&aba!=='favoritos')||!document.querySelector('#ficha-pagina').hidden||carregandoCatalogo||proximoCatalogo===null)return;let geracao=geracaoCatalogo,offset=proximoCatalogo;carregandoCatalogo=true;botaoMais.hidden=true;estadoCarga.textContent='Pantufando 🐾';try{let params=tokenCatalogo?new URLSearchParams({token:tokenCatalogo,offset:String(offset)}):new URLSearchParams({busca:document.querySelector('#busca').value,ordem:document.querySelector('#ordenar').value,genero:document.querySelector('#genero').value,tipo:document.querySelector('#tipo').value,streaming:document.querySelector('#streaming').value,favoritos:aba==='favoritos'?'1':'0'});let r=await fetch('/api/catalogo-web?'+params,{signal:controladorCatalogo.signal});let d=await r.json();if(!r.ok)throw Error(d.erro||'Falha ao carregar títulos');if(geracao!==geracaoCatalogo||(aba!=='catalogo'&&aba!=='favoritos'))return;tokenCatalogo=d.token;proximoCatalogo=d.proximo;if(offset===0)mostrarGeneros(d.generos);let frag=document.createDocumentFragment();for(let card of d.cards)frag.append(cardCatalogo(card));lista.append(frag);document.querySelector('#total').textContent=d.total+' títulos encontrados';estadoCarga.textContent=proximoCatalogo===null?(aba==='favoritos'&&d.total===0?'Nenhum favorito encontrado.':'Fim do catálogo'):'';botaoMais.hidden=proximoCatalogo===null;msg.textContent='';if(d.streaming_carregando){estadoCarga.textContent='Buscando produções originais no TMDB; os resultados são parciais.';if(offset===0&&d.total===0)setTimeout(()=>{if(geracao===geracaoCatalogo)iniciarCatalogo()},8000)}else if(d.streaming_erro)estadoCarga.textContent='Não foi possível atualizar os originais; resultados salvos podem estar incompletos.'}catch(e){if(e.name!=='AbortError'&&geracao===geracaoCatalogo){estadoCarga.textContent='Não foi possível carregar mais títulos: '+e.message;botaoMais.hidden=false;if(e.message.includes('expirou')){tokenCatalogo='';proximoCatalogo=-1}botaoMais.textContent=tokenCatalogo?'Tentar novamente':'Recarregar catálogo'}}finally{if(geracao===geracaoCatalogo){carregandoCatalogo=false;if(proximoCatalogo!==null&&sentinela.getBoundingClientRect().top<innerHeight+500&&!estadoCarga.textContent.startsWith('Não foi'))setTimeout(carregarPaginaCatalogo,0)}}}
-const observadorCatalogo=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))carregarPaginaCatalogo()},{rootMargin:'500px'});observadorCatalogo.observe(sentinela);botaoMais.onclick=()=>{if(!tokenCatalogo&&proximoCatalogo!==0)iniciarCatalogo();else carregarPaginaCatalogo()};
-const filtrosDisponiveis=[['ordenar','Ordem','nome'],['tipo','Tipo',''],['genero','Gênero',''],['streaming','Streaming','']];
+function iniciarCatalogo(){if(aba!=='catalogo'&&aba!=='favoritos')return;document.body.classList.remove('ficha-aberta');fichaAtual=null;document.querySelector('#ficha-pagina').hidden=true;document.querySelector('#catalogo-area').hidden=false;paginasExibidas.clear();geracaoCatalogo++;if(controladorCatalogo)controladorCatalogo.abort();controladorCatalogo=new AbortController();proximoCatalogo=0;carregandoCatalogo=false;lista.replaceChildren();botaoMais.hidden=true;estadoCarga.textContent='';document.querySelector('#total').textContent='Pantufando 🐾';carregarPaginaCatalogo()}
+async function carregarPaginaCatalogo(){if((aba!=='catalogo'&&aba!=='favoritos')||!document.querySelector('#ficha-pagina').hidden||carregandoCatalogo||proximoCatalogo===null)return;let geracao=geracaoCatalogo,offset=proximoCatalogo;carregandoCatalogo=true;botaoMais.hidden=true;estadoCarga.textContent='Pantufando 🐾';try{let params=new URLSearchParams({offset:String(offset),busca:document.querySelector('#busca').value,ordem:document.querySelector('#ordenar').value,genero:document.querySelector('#genero').value,tipo:document.querySelector('#tipo').value,streaming:document.querySelector('#streaming').value,saga:document.querySelector('#saga').value,favoritos:aba==='favoritos'?'1':'0'});let r=await fetch('/api/catalogo-web?'+params,{signal:controladorCatalogo.signal});let d=await r.json();if(!r.ok)throw Error(d.erro||'Falha ao carregar títulos');if(geracao!==geracaoCatalogo||(aba!=='catalogo'&&aba!=='favoritos'))return;proximoCatalogo=d.proximo;if(offset===0)mostrarGeneros(d.generos);let frag=document.createDocumentFragment();for(let card of d.cards){let pagina=card.versoes[0].pagina;if(paginasExibidas.has(pagina))continue;paginasExibidas.add(pagina);frag.append(cardCatalogo(card))}lista.append(frag);document.querySelector('#total').textContent=d.total+' títulos encontrados';estadoCarga.textContent=proximoCatalogo===null?(aba==='favoritos'&&d.total===0?'Nenhum favorito encontrado.':'Fim do catálogo'):'';botaoMais.hidden=proximoCatalogo===null;msg.textContent='';if(d.streaming_carregando){estadoCarga.textContent='Buscando produções originais no TMDB; os resultados são parciais.';if(offset===0&&d.total===0)setTimeout(()=>{if(geracao===geracaoCatalogo)iniciarCatalogo()},8000)}else if(d.streaming_erro)estadoCarga.textContent='Não foi possível atualizar os originais; resultados salvos podem estar incompletos.'}catch(e){if(e.name!=='AbortError'&&geracao===geracaoCatalogo){estadoCarga.textContent='Não foi possível carregar mais títulos: '+e.message;botaoMais.hidden=false;botaoMais.textContent='Tentar novamente'}}finally{if(geracao===geracaoCatalogo){carregandoCatalogo=false;if(proximoCatalogo!==null&&sentinela.getBoundingClientRect().top<innerHeight+500&&!estadoCarga.textContent.startsWith('Não foi'))setTimeout(carregarPaginaCatalogo,0)}}}
+const observadorCatalogo=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))carregarPaginaCatalogo()},{rootMargin:'500px'});observadorCatalogo.observe(sentinela);botaoMais.onclick=carregarPaginaCatalogo;
+const filtrosDisponiveis=[['ordenar','Ordem','nome'],['tipo','Tipo',''],['genero','Gênero',''],['streaming','Streaming',''],['saga','Saga','']];
+const sagaModal=document.querySelector('#saga-modal');
+const sagaSelect=document.querySelector('#saga');
+const sagaBotao=document.querySelector('#saga-abrir');
+const sagaCards=document.querySelector('#saga-cards');
+function selecionarSaga(id){
+    sagaSelect.value=id;
+    sagaModal.close();
+    aplicarFiltros();
+    sagaBotao.focus();
+}
+async function abrirSagas(){
+    if(sagaModal.open)return;
+    sagaModal.showModal();
+    if(sagaSelect.options.length===1){
+        sagaCards.textContent='Pantufando 🐾';
+        try{
+            const r=await fetch('/api/sagas');
+            if(!r.ok)throw Error();
+            const sagas=await r.json();
+            const cards=document.createDocumentFragment();
+            for(const saga of sagas){
+                sagaSelect.add(new Option(saga.nome,saga.id));
+                const btn=botaoAcao('',()=>selecionarSaga(saga.id),cards);
+                btn.className='saga-card';btn.dataset.saga=saga.id;
+                const art=document.createElement('div');art.className='art';
+                const img=document.createElement('img');img.src=saga.imagem;img.alt='';img.loading='lazy';
+                img.onerror=()=>{img.remove();art.textContent='🎬'};
+                art.append(img);btn.append(art);
+                texto('span',saga.nome,btn);
+            }
+            sagaCards.replaceChildren(cards);
+        }catch(e){
+            sagaCards.textContent='Não foi possível carregar as sagas.';
+            return;
+        }
+    }
+    sagaModal.querySelector('#saga-remover')?.remove();
+    if(sagaSelect.value){
+        const remover=botaoAcao('Todas as sagas',()=>selecionarSaga(''),sagaModal);
+        remover.id='saga-remover';sagaCards.before(remover);
+    }
+    for(const card of sagaCards.querySelectorAll('button'))card.setAttribute('aria-pressed',String(card.dataset.saga===sagaSelect.value));
+}
+sagaBotao.onclick=abrirSagas;
 function mostrarFiltrosAtivos(){
     const barra=document.querySelector('#filtros-ativos');
+    sagaBotao.textContent=sagaSelect.value?'Sagas · '+sagaSelect.selectedOptions[0].text:'Sagas';
     barra.replaceChildren();
-    barra.hidden=!filtrosDisponiveis.some(([id,,padrao])=>document.getElementById(id).value!==padrao);
+    const filtrosVisiveis=aba==='favoritos'?filtrosDisponiveis.filter(([id])=>id!=='ordenar'):filtrosDisponiveis;
+    barra.hidden=!filtrosVisiveis.some(([id,,padrao])=>document.getElementById(id).value!==padrao);
     if(barra.hidden)return;
-    for(const [id,nome,padrao] of filtrosDisponiveis){
+    for(const [id,nome,padrao] of filtrosVisiveis){
         const select=document.getElementById(id);
         if((select.value===padrao&&id!=='ordenar')||!select.selectedOptions.length)continue;
         texto('span',nome+': '+select.selectedOptions[0].text,barra);
     }
     botaoAcao('Limpar todos os filtros',()=>{
-        for(const [id,,padrao] of filtrosDisponiveis)document.getElementById(id).value=padrao;
+        for(const [id,,padrao] of filtrosVisiveis)document.getElementById(id).value=padrao;
         aplicarFiltros();
-        document.querySelector('#ordenar').focus();
+        document.querySelector(aba==='favoritos'?'#tipo':'#ordenar').focus();
     },barra).className='limpar-filtros';
 }
 function aplicarFiltros(){
     mostrarFiltrosAtivos();
     if(aba==='continuar')mostrarContinuar();else render();
+    if(aba==='catalogo')carregarContinuar();
 }
 document.querySelector('#busca').oninput=()=>{clearTimeout(tempoBusca);if(aba==='catalogo'||aba==='favoritos')tempoBusca=setTimeout(iniciarCatalogo,600);else render()};for(const [id] of filtrosDisponiveis)document.getElementById(id).onchange=aplicarFiltros;atualizar().finally(()=>{iniciarCatalogo();carregarContinuar()});setInterval(()=>{if(aba==='downloads')atualizar();else if(aba==='catalogo')atualizar()},15000);
 </script></html>'''
@@ -1136,6 +1266,10 @@ class Handler(BaseHTTPRequestHandler):
         if u.path=='/':
             VERIFICAR_NOVIDADES.set(); VERIFICAR_BAIXE.set(); VERIFICAR_ANIME.set(); VERIFICAR_TORRENTHD.set()
             return self.reply(200,PAGE,'text/html; charset=utf-8')
+        if u.path=='/api/energia-pc':
+            return self.reply(200,json.dumps(DESLIGAMENTO_PC.estado(),ensure_ascii=False),'application/json; charset=utf-8')
+        if u.path=='/api/sagas':
+            return self.reply(200,json.dumps(sagas_catalogo.lista(),ensure_ascii=False),'application/json; charset=utf-8')
         if u.path=='/api/continuar':
             try:
                 history=historico_catalogo();seen=set();result=[]
@@ -1143,6 +1277,8 @@ class Handler(BaseHTTPRequestHandler):
                 genero=urllib.parse.parse_qs(u.query).get('genero',[''])[0]
                 tipo=urllib.parse.parse_qs(u.query).get('tipo',[''])[0]
                 if tipo not in ('','movie','tv'):raise ValueError('Tipo inválido')
+                saga=urllib.parse.parse_qs(u.query).get('saga',[''])[0][:40]
+                with tmdb_dados.LOCK:cache_sagas=tmdb_dados.CACHE.copy() if saga else {}
                 plataforma=urllib.parse.parse_qs(u.query).get('streaming',[''])[0][:30]
                 originais,_,_=streaming_catalogo.dados(plataforma)
                 with closing(player.db()) as db:
@@ -1153,6 +1289,7 @@ class Handler(BaseHTTPRequestHandler):
                     if not group:continue
                     if not grupo_genero(group,genero):continue
                     if not grupo_tipo(group,tipo):continue
+                    if not sagas_catalogo.corresponde(group,saga,cache_sagas):continue
                     if plataforma and not streaming_catalogo.corresponde(group,originais):continue
                     name=v['titulo'].strip().casefold()
                     if not name or name in seen:continue
@@ -1187,8 +1324,10 @@ class Handler(BaseHTTPRequestHandler):
                     pagina=item['pagina']
                 relacionados=[x for x in grupo if not x.get('redecanais_metadados') and not x.get('animefire_titulo') and not x.get('direto')]
                 relacionados.extend(redecanais_direto.fontes(grupo))
+                relacionados.extend(x for x in grupo if x.get('embedy_url'))
                 for x in grupo:
                     if x.get('animefire_titulo') or x.get('filmeflix_titulo'):relacionados.extend(animefire_direto.episodios_pagina(x['pagina']))
+                    if x.get('embedy_serie'):relacionados.extend(animefire_direto.embedy_direto.episodios_serie(x['pagina']))
                 relacionados=list({x['id']:x for x in relacionados}.values())
                 downloads_diretos=animefire_direto.estado()
                 relacionados=abyss_duplicatas.filtrar(relacionados,downloads_diretos)
@@ -1309,21 +1448,10 @@ class Handler(BaseHTTPRequestHandler):
         if u.path=='/api/catalogo-web':
             try:
                 params=urllib.parse.parse_qs(u.query)
-                token=params.get('token',[''])[0]
                 offset=int(params.get('offset',['0'])[0])
                 if offset<0 or offset>1000000:raise ValueError('Página inválida')
-                if not token:
-                    if offset!=0:raise ValueError('Página inválida')
-                    termo=params.get('busca',[''])[0].strip().casefold()[:200]
-                    genero=params.get('genero',[''])[0][:30]
-                    ordem=params.get('ordem',['nome'])[0]
-                    if ordem not in ('nome','nota','data'):raise ValueError('Ordenação inválida')
-                    ator=params.get('ator',[''])[0].strip()[:120]
-                    if genero=='adam_driver':ator='Adam Driver';genero=''
-                    streaming=params.get('streaming',[''])[0][:30]
-                    tipo=params.get('tipo',[''])[0]
-                    token=catalogo_web_snapshot(termo,genero,ordem,ator,params.get('favoritos',['0'])[0]=='1',streaming,tipo)
-                return self.reply(200,json.dumps(catalogo_web_pagina(token,offset),ensure_ascii=False),'application/json; charset=utf-8')
+                dados=catalogo_pagina(params,offset,TAMANHO_PAGINA_WEB)
+                return self.reply(200,json.dumps(dados,ensure_ascii=False),'application/json; charset=utf-8')
             except ValueError as exc:return self.reply(400,json.dumps({'erro':str(exc)}),'application/json; charset=utf-8')
             except Exception as exc:return self.reply(500,json.dumps({'erro':str(exc)}),'application/json; charset=utf-8')
         if u.path=='/api/catalogo-status':
@@ -1336,6 +1464,9 @@ class Handler(BaseHTTPRequestHandler):
         if u.path=='/api/atualizacao':
             with ESTADO_ATUALIZACAO_LOCK: estado = {k:v.copy() for k,v in ESTADO_ATUALIZACAO.items()}
             estado['redecanais'] = coletar_redecanais.estado_importacao()
+            estado['embedy'] = coletar_embedyplayer.estado()
+            pausas=importacoes.pausadas()
+            estado['controles']=[controle_importacao(fonte,estado.get(fonte),pausas) for fonte in importacoes.FONTES]
             return self.reply(200,json.dumps(estado),'application/json; charset=utf-8')
         if u.path=='/api/revisao-seeds':
             try:
@@ -1345,34 +1476,15 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:return self.reply(500,json.dumps({'erro':str(exc)}),'application/json; charset=utf-8')
         if u.path.startswith('/api/roku/'):
             try:
-                params=urllib.parse.parse_qs(u.query); entries=itens()
+                params=urllib.parse.parse_qs(u.query)
                 if u.path=='/api/roku/catalogo':
-                    termo=params.get('busca',[''])[0].casefold().strip(); pagina=max(0,int(params.get('pagina',['0'])[0])); ator=params.get('ator',[''])[0].strip()[:120]
-                    groups,_=grupos_catalogo(itens_catalogo(entries));obras=obras_ator(ator);cards=[]
-                    apenas_favoritos=params.get('favoritos',['0'])[0]=='1';guardadas=favoritos.paginas() if apenas_favoritos else set()
-                    genero=params.get('genero',[''])[0];ordem=params.get('ordem',['nome'])[0]
-                    tipo=params.get('tipo',[''])[0]
-                    if tipo not in ('','movie','tv'):raise ValueError('Tipo inválido')
-                    streaming=params.get('streaming',[''])[0][:30]
-                    originais,streaming_carregando,streaming_erro=streaming_catalogo.dados(streaming)
-                    if genero=='adam_driver':ator='Adam Driver';genero='';obras=obras_ator(ator)
-                    for group in groups:
-                        if apenas_favoritos and not favoritos.contem(group,guardadas):continue
-                        if termo and not any(termo in x['nome'].casefold() for x in group):continue
-                        if not grupo_genero(group,genero):continue
-                        if not grupo_tipo(group,tipo):continue
-                        if not grupo_ator(group,ator,obras):continue
-                        if streaming and not streaming_catalogo.corresponde(group,originais):continue
-                        x=group[0];cards.append({'nome':nome_grupo(group),'pagina':x['pagina'],'fonte':x['fonte'],'imagem':x['imagem'],'total':sum(not y.get('redecanais_metadados') for y in group),'nota':x.get('nota'),'data':x.get('data'),'generos':x.get('generos') or [],'genero_ids':x.get('genero_ids') or [],'tipo':x.get('tipo')})
-                    cards.sort(key=lambda x:(x['nome'].casefold(),x['fonte']))
-                    if ordem=='nota': cards.sort(key=lambda x:(x['nota'] is not None,x['nota'] or 0),reverse=True)
-                    elif ordem=='data': cards.sort(key=lambda x:x['data'] or '',reverse=True)
-                    data={'itens':cards[pagina*40:(pagina+1)*40],'pagina':pagina,'mais':(pagina+1)*40<len(cards),'total':len(cards),'streaming_carregando':streaming_carregando,'streaming_erro':bool(streaming_erro)}
+                    pagina=max(0,int(params.get('pagina',['0'])[0]))
+                    data=catalogo_pagina(params,pagina*40,40,roku=True)
                 elif u.path=='/api/roku/streamings':
                     data=streaming_catalogo.lista()
                 elif u.path=='/api/roku/generos':
                     todos={'anime':'Anime'}
-                    groups,_=grupos_catalogo(itens_catalogo(entries))
+                    groups,_=grupos_catalogo(itens_catalogo())
                     for group in groups:
                         if grupo_e_anime(group):continue
                         for x in group:
@@ -1380,11 +1492,11 @@ class Handler(BaseHTTPRequestHandler):
                     data=[{'id':k,'nome':v} for k,v in sorted(todos.items(),key=lambda p:p[1].casefold())]
                     data.append({'id':'adam_driver','nome':'Adam Driver'})
                 elif u.path=='/api/roku/versoes':
-                    url=params.get('url',[''])[0];data=[{k:v for k,v in x.items() if k!='link'} for x in entries if x['pagina']==url]
+                    url=params.get('url',[''])[0];data=[{k:v for k,v in x.items() if k!='link'} for x in itens() if x['pagina']==url]
                 elif u.path=='/api/roku/downloads':
                     with LOCK:ts=json.loads(api('torrents/info'))
                     ativos={x['hash'].lower():x for x in ts};ativos.update(animefire_direto.estado());data=[];vistos=set();extracoes=extracao_automatica.mapa_status()
-                    for x in entries:
+                    for x in itens():
                         h=x['hash'];t=ativos.get(h)
                         if not h or not t or h in vistos:continue
                         vistos.add(h);data.append({'nome':x['nome'],'hash':h,'episodio':x.get('episodio',''),'imagem':x['imagem'],'fonte':x['fonte'],'progress':t['progress'],'state':t['state'],'direto':bool(x.get('direto')),'extracao':extracoes.get(h)})
@@ -1504,11 +1616,31 @@ class Handler(BaseHTTPRequestHandler):
         except (ConnectionResetError,BrokenPipeError):pass
         except Exception as exc:self.reply(400,str(exc))
     def do_POST(self):
-        if not self.authorized() or self.path not in ('/api/baixar', '/api/controle', '/api/arquivos', '/api/extrair', '/api/extracao', '/api/converter', '/api/conversao', '/api/progresso', '/api/atualizar-repositorio', '/api/revisar-titulo', '/api/status-titulo', '/api/assistir/iniciar', '/api/assistir/status', '/api/assistir/parar', '/api/assistir/proximo', '/api/legendas/buscar', '/api/legendas/baixar', '/api/legendas/listar', '/api/favoritos', '/api/continuar/remover', '/api/revisao-seeds/remover','/api/reserva-streaming','/api/redecanais/importacao'): return self.reply(403,'Acesso negado')
-        if self.headers.get('Content-Type', '').split(';')[0].strip().lower() != 'application/json' or self.headers.get('Origin') != 'http://' + self.headers.get('Host', ''): return self.reply(403,'Origem inválida')
+        if not self.authorized() or self.path not in ('/api/baixar', '/api/controle', '/api/arquivos', '/api/extrair', '/api/extracao', '/api/converter', '/api/conversao', '/api/progresso', '/api/atualizar-repositorio', '/api/revisar-titulo', '/api/status-titulo', '/api/assistir/iniciar', '/api/assistir/status', '/api/assistir/parar', '/api/assistir/proximo', '/api/legendas/buscar', '/api/legendas/baixar', '/api/legendas/listar', '/api/favoritos', '/api/continuar/remover', '/api/revisao-seeds/remover','/api/reserva-streaming','/api/redecanais/importacao','/api/importacoes','/api/energia-pc'): return self.reply(403,'Acesso negado')
+        host=self.headers.get('Host','')
+        origens={'http://'+host}
+        if self.path=='/api/energia-pc':origens.add('https://'+host)
+        if self.headers.get('Content-Type', '').split(';')[0].strip().lower() != 'application/json' or self.headers.get('Origin') not in origens: return self.reply(403,'Origem inválida')
         try:
             if int(self.headers.get('Content-Length','0')) > 1024: raise ValueError('Pedido muito grande')
             dados=json.loads(self.rfile.read(int(self.headers.get('Content-Length','0'))))
+            if self.path=='/api/energia-pc':
+                estado=DESLIGAMENTO_PC.definir(dados.get('acao'),dados.get('minutos'))
+                return self.reply(200,json.dumps(estado,ensure_ascii=False),'application/json; charset=utf-8')
+            if self.path=='/api/importacoes':
+                fonte=dados.get('fonte')
+                pausa=dados.get('pausada')
+                if not isinstance(fonte,str) or fonte not in importacoes.FONTES or type(pausa) is not bool:
+                    raise ValueError('Fonte ou estado de importação inválido.')
+                if fonte=='redecanais':
+                    coletar_redecanais.definir_pausa(pausa)
+                else:
+                    if fonte=='embedy':coletar_embedyplayer.bloquear_fila(pausa)
+                    importacoes.definir(fonte,pausa)
+                gatilho=gatilhos_importacao().get(fonte)
+                if gatilho:gatilho.set()
+                if not pausa:retomar_importador(fonte)
+                return self.reply(200,json.dumps(controle_importacao(fonte),ensure_ascii=False),'application/json; charset=utf-8')
             if self.path=='/api/redecanais/importacao':
                 coletar_redecanais.definir_pausa(dados.get('pausada'))
                 VERIFICAR_REDECANAIS.set()
@@ -1542,7 +1674,11 @@ class Handler(BaseHTTPRequestHandler):
             if self.path.startswith('/api/assistir/'):
                 if self.path=='/api/assistir/iniciar':
                     item_id=dados.get('id')
-                    item=next((x for x in itens() if x['id']==item_id),None) or animefire_direto.localizar_id(item_id)
+                    if not isinstance(item_id,str):raise ValueError('Fonte inválida.')
+                    if item_id.startswith('rc-br4:'):
+                        item=redecanais_direto.localizar(item_id)
+                    else:
+                        item=next((x for x in itens() if x['id']==item_id),None) or animefire_direto.localizar_id(item_id)
                     validar_fonte_torrent(item)
                     experimental=dados.get('experimental',False)
                     retomar=dados.get('retomar',True)
@@ -1570,6 +1706,11 @@ class Handler(BaseHTTPRequestHandler):
                         coletar_redecanais.indexar(item['redecanais_pagina'],item['tipo'])
                         with CATALOGO_CACHE_LOCK:CATALOGO_RC_CACHE['ate']=0
                     return self.reply(200,json.dumps({'estado':'concluida','mensagem':'Título atualizado.'}),'application/json; charset=utf-8')
+                if item.get('embedy_url') or item.get('embedy_serie'):
+                    if self.path == '/api/revisar-titulo':
+                        if item.get('embedy_serie'):coletar_embedyplayer.agendar_serie(pagina)
+                        else:VERIFICAR_EMBEDY.set()
+                    return self.reply(200,json.dumps(coletar_embedyplayer.estado(),ensure_ascii=False),'application/json; charset=utf-8')
                 if item.get('filmeflix_titulo'):
                     return self.reply(200,json.dumps({'estado':'concluida','mensagem':'Atualização automática ainda não disponível para esta fonte.'}),'application/json; charset=utf-8')
                 if item.get('direto'):
@@ -1588,7 +1729,7 @@ class Handler(BaseHTTPRequestHandler):
                     for nome in ('planeta','baixe','anime','torrenthd','filmeflix','animefire'):
                         if ESTADO_ATUALIZACAO[nome]['estado'] not in ('aguardando_importacao','verificando'):
                             ESTADO_ATUALIZACAO[nome] = {'estado':'solicitado','mensagem':'Verificação solicitada'}
-                VERIFICAR_NOVIDADES.set(); VERIFICAR_BAIXE.set(); VERIFICAR_ANIME.set(); VERIFICAR_TORRENTHD.set(); VERIFICAR_FILMEFLIX.set(); VERIFICAR_ANIMEFIRE.set(); VERIFICAR_REDECANAIS.set()
+                VERIFICAR_NOVIDADES.set(); VERIFICAR_BAIXE.set(); VERIFICAR_ANIME.set(); VERIFICAR_TORRENTHD.set(); VERIFICAR_FILMEFLIX.set(); VERIFICAR_ANIMEFIRE.set(); VERIFICAR_REDECANAIS.set(); VERIFICAR_EMBEDY.set()
                 return self.reply(200,json.dumps({'ok':True}),'application/json')
             if self.path == '/api/conversao':
                 return self.reply(200,json.dumps(player.status_conversao(dados.get('id'))),'application/json')
@@ -1647,7 +1788,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200,json.dumps({'ok':True}),'application/json')
             item_id=dados['id']
             item=next((x for x in itens() if x['id']==item_id),None) or animefire_direto.localizar_id(item_id)
-            if not item or item.get('animefire_titulo') or item.get('filmeflix_titulo'):raise ValueError('Escolha um episódio para baixar.')
+            if not item or item.get('animefire_titulo') or item.get('filmeflix_titulo') or item.get('embedy_serie'):raise ValueError('Escolha um episódio para baixar.')
             validar_fonte_torrent(item)
             if item.get('direto'):
                 animefire_direto.iniciar(item,videos())
@@ -1660,6 +1801,71 @@ class Handler(BaseHTTPRequestHandler):
                     raise RuntimeError('qBittorrent recusou o pedido: '+response)
             return self.reply(200,json.dumps({'ok':True}),'application/json')
         except Exception as e: return self.reply(500,json.dumps({'erro':str(e)}),'application/json; charset=utf-8')
+
+def gatilhos_importacao():
+    return {'planeta':VERIFICAR_NOVIDADES,'baixe':VERIFICAR_BAIXE,'anime':VERIFICAR_ANIME,
+            'torrenthd':VERIFICAR_TORRENTHD,'filmeflix':VERIFICAR_FILMEFLIX,
+            'animefire':VERIFICAR_ANIMEFIRE,'redecanais':VERIFICAR_REDECANAIS,'embedy':VERIFICAR_EMBEDY}
+
+
+def controle_importacao(fonte,status=None,pausas=None):
+    if fonte=='redecanais':
+        estado=dict(status or coletar_redecanais.estado_importacao())
+    else:
+        if status is None:
+            with ESTADO_ATUALIZACAO_LOCK:status=ESTADO_ATUALIZACAO.get(fonte)
+        if fonte=='embedy' and status is None:status=coletar_embedyplayer.estado()
+        estado=dict(status or {'estado':'pronto','mensagem':'Pronto para processar páginas na fila.'})
+        pausa=fonte in (importacoes.pausadas() if pausas is None else pausas)
+        estado['pausada']=pausa
+        if pausa:
+            estado.update(estado='pausada',mensagem='Pausa solicitada. A página em andamento pode terminar.')
+    estado.update(id=fonte,nome=importacoes.FONTES[fonte])
+    return estado
+
+
+def retomar_importador(fonte):
+    if fonte=='filmeflix':
+        iniciar_importacao_filmeflix()
+        iniciar_indexacao_players_filmeflix()
+        return
+    if fonte=='torrenthd':
+        iniciar_importacao_torrenthd()
+        return
+    if fonte=='pendentes':
+        retomar_reimportacao_pendente()
+        return
+    trabalhos={
+        'planeta':(DB,'paginas','concluida=0','coletar_torrents.py','importacao.log'),
+        'baixe':(DB,'baixe_fila','concluida=0','coletar_baixetorrent.py','importacao_baixetorrent.log'),
+        'anime':(DB,'anime_fila','concluida=0','coletar_animestorrents.py','importacao_animestorrents.log'),
+        'animefire':(animefire_direto.catalogo.DB,'titulos',"estado IN ('pendente','erro')",'indexar_animefire.py','indexacao_animefire.log'),
+        'noveflix':(PASTA/'noveflix_catalogo.sqlite3','fila',"estado='pendente'",'indexar_noveflix.py','indexacao_noveflix.log'),
+    }
+    if fonte not in trabalhos:
+        return
+    banco,tabela,filtro,script,log=trabalhos[fonte]
+    if not banco.is_file():
+        return
+    with closing(sqlite3.connect(banco.resolve().as_uri()+'?mode=ro',uri=True,timeout=5)) as db:
+        tabelas={t for (t,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        pendente=tabela in tabelas and db.execute(f'SELECT 1 FROM {tabela} WHERE {filtro} LIMIT 1').fetchone()
+        mapa={'planeta':'mapas','baixe':'baixe_mapas','anime':'anime_mapas'}.get(fonte)
+        if not pendente and mapa in tabelas:
+            pendente=db.execute(f'SELECT 1 FROM {mapa} WHERE concluido=0 LIMIT 1').fetchone()
+    if pendente:
+        iniciar_importador(script,log)
+
+
+def iniciar_importador(script,log):
+    import subprocess,sys
+    exe=Path(sys.executable)
+    if exe.name.lower()=='pythonw.exe':exe=exe.with_name('python.exe')
+    with (PASTA/log).open('ab') as saida:
+        subprocess.Popen([str(exe),'-u',str(PASTA/script)],cwd=str(PASTA),
+                         stdin=subprocess.DEVNULL,stdout=saida,stderr=saida,close_fds=True,
+                         creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+
 
 def iniciar_importacao_filmeflix():
     if coletar_filmeflix.pronto():return
@@ -1757,12 +1963,13 @@ def main():
     threading.Thread(target=rotina_atualizacao, args=('filmeflix', VERIFICAR_FILMEFLIX, ENCERRAR_NOVIDADES, coletar_filmeflix.novidades, lambda db: coletar_filmeflix.pronto()), daemon=True).start()
     threading.Thread(target=rotina_animefire,daemon=True).start()
     threading.Thread(target=coletar_redecanais.rotina,args=(VERIFICAR_REDECANAIS,ENCERRAR_NOVIDADES),daemon=True).start()
+    threading.Thread(target=coletar_embedyplayer.rotina,args=(VERIFICAR_EMBEDY,ENCERRAR_NOVIDADES),daemon=True).start()
     threading.Thread(target=validar_redecanais.rotina,args=(ENCERRAR_NOVIDADES,),daemon=True).start()
     threading.Thread(target=revisar_versoes.rotina_individual, args=(ENCERRAR_NOVIDADES, atualizar_novidades.pronto, coletar_baixetorrent.pronto, coletar_animestorrents.pronto, coletar_torrentfilmeshd.pronto), daemon=True).start()
     try: server.serve_forever()
     except KeyboardInterrupt: pass
     finally:
-        ENCERRAR_NOVIDADES.set(); VERIFICAR_NOVIDADES.set(); VERIFICAR_BAIXE.set(); VERIFICAR_ANIME.set(); VERIFICAR_TORRENTHD.set(); VERIFICAR_FILMEFLIX.set(); VERIFICAR_ANIMEFIRE.set(); VERIFICAR_REDECANAIS.set()
+        ENCERRAR_NOVIDADES.set(); VERIFICAR_NOVIDADES.set(); VERIFICAR_BAIXE.set(); VERIFICAR_ANIME.set(); VERIFICAR_TORRENTHD.set(); VERIFICAR_FILMEFLIX.set(); VERIFICAR_ANIMEFIRE.set(); VERIFICAR_REDECANAIS.set(); VERIFICAR_EMBEDY.set()
         if encerrar_torrserver:encerrar_torrserver()
 
 if __name__=='__main__': main()

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Coleta links magnet e arquivos .torrent publicados no Planeta Filmes."""
+import importacoes
 import argparse
 import deduplicar
 import html
@@ -102,6 +103,7 @@ def main():
         db.execute('UPDATE paginas SET concluida=0'); db.execute("INSERT INTO config VALUES ('variantes_v1','1')"); db.commit()
     db.execute('CREATE TABLE IF NOT EXISTS planeta_tentativas(url TEXT PRIMARY KEY, tentativas INTEGER NOT NULL, proxima REAL NOT NULL, erro TEXT NOT NULL)')
     deduplicar.preparar(db); db.commit()
+    importacoes.aguardar("planeta")
     robots_text = fetch(urljoin(BASE, 'robots.txt')).decode('utf-8', 'replace')
     robots = RobotFileParser(); robots.parse(robots_text.splitlines())
     def allowed(url): return robots.can_fetch(AGENT, url)
@@ -110,6 +112,7 @@ def main():
         return fetch(url, data)
     db.execute('INSERT OR IGNORE INTO mapas(url) VALUES (?)', (urljoin(BASE, 'sitemap_index.xml'),)); db.commit()
     while row := db.execute('SELECT url FROM mapas WHERE concluido=0 LIMIT 1').fetchone():
+        importacoes.aguardar('planeta')
         url = row[0]; print('Mapa:', url, flush=True)
         root = ET.fromstring(get(url))
         kind = root.tag.rsplit('}', 1)[-1]
@@ -121,6 +124,7 @@ def main():
         db.execute('UPDATE mapas SET concluido=1 WHERE url=?', (url,)); db.commit()
     count = 0
     while not args.limite or count < args.limite:
+        importacoes.aguardar("planeta")
         row = db.execute('SELECT p.url FROM paginas p LEFT JOIN planeta_tentativas t ON p.url=t.url WHERE p.concluida=0 AND (t.proxima IS NULL OR t.proxima<=?) ORDER BY p.rowid LIMIT 1',(time.time(),)).fetchone()
         if not row:
             pendentes=db.execute('SELECT count(*) FROM paginas WHERE concluida=0').fetchone()[0]
@@ -174,5 +178,7 @@ def main():
     print('Links salvos em torrents.txt. Páginas pendentes:', db.execute('SELECT count(*) FROM paginas WHERE concluida=0').fetchone()[0])
 
 if __name__ == '__main__':
-    try: main()
+    try:
+        with importacoes.exclusivo('planeta') as livre:
+            if livre: main()
     except KeyboardInterrupt: print('\nInterrompido. Execute novamente para continuar.')

@@ -1,4 +1,5 @@
 """Indexação inicial e retomável do catálogo AnimeFire, sem baixar vídeos."""
+import importacoes
 import json,msvcrt,sys,time,traceback
 from contextlib import closing
 from pathlib import Path
@@ -9,6 +10,7 @@ try:msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
 except OSError:print('Já existe uma indexação AnimeFire em execução.',flush=True);sys.exit(1)
 def log(*args):print(time.strftime('%Y-%m-%d %H:%M:%S'),*args,flush=True)
 def processar(aid):
+ importacoes.aguardar("animefire")
  try:
   title=cat.atualizar(aid);log('Indexado:',title['nome'],'| episódios:',title['total'])
  except Exception as e:
@@ -16,10 +18,12 @@ def processar(aid):
   log('Erro no título',aid,';',str(e)[:200])
  time.sleep(1)
 def main():
+ importacoes.aguardar("animefire")
  log('Iniciando indexação AnimeFire; vídeos não serão baixados.')
  first=cat.get('/animes?page=1&v=3');last=int(first['meta']['last_page']);total=first['meta']['total']
  log('Catálogo:',total,'títulos;',last,'páginas.')
  for page in range(1,last+1):
+  importacoes.aguardar("animefire")
   with closing(cat.db()) as c:done=c.execute('SELECT 1 FROM paginas WHERE numero=?',(page,)).fetchone()
   if done:continue
   try:

@@ -1,4 +1,5 @@
 """Sincroniza somente títulos inéditos da lista de lançamentos do AnimeFire."""
+import importacoes
 import re,time
 from contextlib import closing
 from pathlib import Path
@@ -11,6 +12,7 @@ def log(message):
  with LOG.open('a',encoding='utf-8') as f:f.write(line)
 
 def verificar(stop=None):
+ if importacoes.pausada("animefire"):return {"novos":0,"falhas":0,"mensagem":"Importação pausada"}
  response=catalogo.get('/animes/lancamentos?v=3')
  data=response.get('data')
  if not isinstance(data,dict) or not isinstance(data.get('animes'),list):
@@ -30,7 +32,7 @@ def verificar(stop=None):
  log('Lançamentos: %d; já indexados ou pendentes: %d; a verificar: %d.'%(len(ids),len(ids)-len(novos),len(novos)))
  concluidos=0; falhas=0
  for aid in novos:
-  if stop and stop.is_set():break
+  if (stop and stop.is_set()) or importacoes.pausada("animefire"):break
   try:
    # The initial import may have indexed the title after the snapshot.
    with closing(catalogo.db()) as db:row=db.execute('SELECT estado FROM titulos WHERE id=?',(aid,)).fetchone()

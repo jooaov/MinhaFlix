@@ -1,4 +1,5 @@
 """Indexa players anunciados nas páginas FilmeFlix, sem baixar vídeos."""
+import importacoes
 import msvcrt,sqlite3,time,urllib.parse
 from pathlib import Path
 import coletar_filmeflix as catalogo
@@ -38,12 +39,14 @@ def main():
   except OSError:log('A indexação de players já está em execução.');return
   try:
    while True:
+    importacoes.aguardar("filmeflix")
     with catalogo.db() as c:
      lista=c.execute("SELECT url FROM (SELECT url,pagina FROM episodios UNION SELECT pagina AS url,pagina FROM titulos WHERE tipo='movie') p WHERE NOT EXISTS(SELECT 1 FROM players_verificados v WHERE v.url=p.url AND (v.estado='ok' OR v.atualizado>?)) ORDER BY CASE WHEN pagina LIKE '%/ilhados-com-a-sogra/%' THEN 0 ELSE 1 END,url",(time.time()-3600,)).fetchall()
     if not lista:
      log('Sem páginas pendentes; verificando novidades novamente em uma hora.');time.sleep(3600);continue
     log('Páginas a verificar:',len(lista))
     for i,(url,) in enumerate(lista,1):
+     importacoes.aguardar("filmeflix")
      try:
       players=indexar(url);log(f'[{i}/{len(lista)}] {url} | players:',', '.join(p[2] for p in players) or 'nenhum suportado')
      except Exception as e:

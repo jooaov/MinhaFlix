@@ -1,4 +1,5 @@
 """Revisão incremental e retomável de páginas já indexadas."""
+import importacoes
 import json, sqlite3, threading, time
 from urllib.parse import urljoin, urlencode, urlparse
 from urllib.robotparser import RobotFileParser
@@ -89,6 +90,7 @@ def rotina_individual(stop, pronto_planeta, pronto_baixe, pronto_anime, pronto_t
                 schema(db)
                 row=None
                 for candidato in db.execute("SELECT url,fonte,tentativas FROM revisao_individual WHERE estado='pendente' AND proxima<=? ORDER BY rowid",(time.time(),)).fetchall():
+                    if importacoes.pausada(candidato[1]):continue
                     if {'baixe':pronto_baixe,'anime':pronto_anime,'planeta':pronto_planeta,'torrenthd':pronto_torrenthd}[candidato[1]](db):
                         row=candidato; break
                 if not row:

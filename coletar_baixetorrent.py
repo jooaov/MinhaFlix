@@ -4,6 +4,7 @@ from pathlib import Path
 from urllib.parse import urljoin, urlparse, urlsplit, urlunsplit, quote
 from urllib.request import Request, urlopen
 from urllib.robotparser import RobotFileParser
+import importacoes
 import xml.etree.ElementTree as ET
 import coletar_torrents as shared
 import deduplicar
@@ -133,12 +134,14 @@ def exportar_se_seguro(db):
         shared.export(db)
 
 def novidades():
+    if importacoes.pausada("baixe"):return False
     with sqlite3.connect(DB,timeout=20) as db:
         if not pronto(db):return False
         r=robot();p=Recentes();p.feed(obter(BASE,r).decode('utf8','replace'))
         if not p.finished: raise RuntimeError('Não foi encontrada a lista Últimos filmes e séries')
         novos=0
         for url in dict.fromkeys(p.urls):
+            if importacoes.pausada("baixe"):break
             if db.execute('SELECT 1 FROM paginas WHERE url=?',(url,)).fetchone():continue
             indexar(db,url,r);novos+=1
         if novos:exportar_se_seguro(db)
@@ -155,10 +158,12 @@ def rotina(trigger,stop):
             trigger.clear();trigger.wait(3600)
 
 def main():
+    importacoes.aguardar("baixe")
     ap=argparse.ArgumentParser();ap.add_argument('--limite',type=int,default=0);args=ap.parse_args()
     with sqlite3.connect(DB,timeout=20) as db:
         schema(db);deduplicar.preparar(db);db.commit();db.execute('INSERT OR IGNORE INTO baixe_mapas(url) VALUES (?)',(urljoin(BASE,'sitemap.xml'),));db.commit();r=robot()
         while row:=db.execute('SELECT url FROM baixe_mapas WHERE concluido=0 LIMIT 1').fetchone():
+            importacoes.aguardar("baixe")
             url=row[0];print('Mapa:',url,flush=True);root=ET.fromstring(obter(url,r));kind=root.tag.rsplit('}',1)[-1]
             for node in root:
                 loc=next((x.text for x in node if x.tag.rsplit('}',1)[-1]=='loc'),None)
@@ -168,6 +173,7 @@ def main():
             db.execute('UPDATE baixe_mapas SET concluido=1 WHERE url=?',(url,));db.commit()
         done=0
         while not args.limite or done<args.limite:
+            importacoes.aguardar("baixe")
             row=db.execute("SELECT f.url FROM baixe_fila f LEFT JOIN baixe_tentativas t ON t.url=f.url WHERE f.concluida=0 AND (t.proxima IS NULL OR t.proxima<=?) ORDER BY f.rowid LIMIT 1",(time.time(),)).fetchone()
             if not row:
                 restantes=db.execute('SELECT count(*) FROM baixe_fila WHERE concluida=0').fetchone()[0]

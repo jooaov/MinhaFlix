@@ -1,4 +1,5 @@
 """Indexa nomes e capítulos públicos do NoveFlix; não libera nem baixa vídeos."""
+import importacoes
 import argparse,html,json,re,sqlite3,time,urllib.parse,urllib.request,xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from pathlib import Path
@@ -45,6 +46,7 @@ def indexar(url):
   c.execute('INSERT OR REPLACE INTO titulos VALUES(?,?,?,?)',(url,html.unescape(p.nome),p.imagem,lista));c.executemany('INSERT OR REPLACE INTO capitulos VALUES(?,?,?)',[(x['url'],url,x['numero']) for x in parser.items]);c.execute("INSERT OR REPLACE INTO fila VALUES (?,'ok','')",(url,))
  return len(parser.items)
 def main():
+ importacoes.aguardar("noveflix")
  ap=argparse.ArgumentParser();ap.add_argument('--todos',action='store_true');args=ap.parse_args()
  with db() as c:
   if args.todos:
@@ -52,8 +54,11 @@ def main():
   else:c.execute('INSERT OR IGNORE INTO fila(url) VALUES(?)',('https://noveflix.lol/assistir/avenida-brasil/',))
   rows=c.execute("SELECT url FROM fila WHERE estado='pendente' ORDER BY url").fetchall()
  for n,(url,) in enumerate(rows,1):
+  importacoes.aguardar("noveflix")
   try:count=indexar(url);print(f'[{n}/{len(rows)}] {url} | capítulos: {count}',flush=True)
   except Exception as e:
    with db() as c:c.execute("UPDATE fila SET estado='erro',erro=? WHERE url=?",(str(e)[:300],url))
    print(f'[{n}/{len(rows)}] {url} | erro: {type(e).__name__}: {str(e)[:150]}',flush=True)
-if __name__=='__main__':main()
+if __name__=='__main__':
+ with importacoes.exclusivo('noveflix') as livre:
+  if livre:main()

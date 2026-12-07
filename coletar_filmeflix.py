@@ -1,4 +1,5 @@
 """Catálogo FilmeFlix retomável, com verificação incremental de novidades."""
+import importacoes
 import html,json,re,sqlite3,time,urllib.request,urllib.parse,xml.etree.ElementTree as ET,msvcrt
 from html.parser import HTMLParser
 from pathlib import Path
@@ -71,9 +72,11 @@ def pronto():
  with db() as c:return bool(c.execute("SELECT 1 FROM config WHERE chave='mapas'").fetchone()) and not c.execute('SELECT 1 FROM fila WHERE concluida=0 LIMIT 1').fetchone()
 
 def importar():
+ importacoes.aguardar("filmeflix")
  with db() as c:has=c.execute("SELECT 1 FROM config WHERE chave='mapas'").fetchone()
  if not has:carregar_mapa()
  while True:
+  importacoes.aguardar("filmeflix")
   with db() as c:
    row=c.execute('SELECT url,tipo,tentativas FROM fila WHERE concluida=0 AND proxima<=? ORDER BY rowid LIMIT 1',(time.time(),)).fetchone();rest=c.execute('SELECT count(*) FROM fila WHERE concluida=0').fetchone()[0]
   if not rest:print('Importação concluída.',flush=True);return
@@ -86,6 +89,7 @@ def importar():
    print('Falha; tentativa em',delay,'s:',url,str(e)[:200],flush=True)
 
 def novidades():
+ if importacoes.pausada("filmeflix"):return False
  if not pronto():return False
  content=fetch(BASE).decode('utf8','replace');heads=list(re.finditer(r'<h2[^>]*>\s*(Novos Episódios|Lançamentos)\s*</h2>',content,re.I));secoes={}
  for i,m in enumerate(heads):
@@ -97,6 +101,7 @@ def novidades():
  for section in ('lançamentos','novos episódios'):
   links=list(dict.fromkeys(html.unescape(x) for x in re.findall(r'href=[\'\"](https://filmeflix\.surf/(?:filmes|series|episodios)/[^\'\"?#]+)',secoes[section])))
   for url in links:
+   if importacoes.pausada("filmeflix"):break
    path=urllib.parse.urlsplit(url).path
    with db() as c:known=c.execute('SELECT 1 FROM episodios WHERE url=?',(url,)).fetchone() if path.startswith('/episodios/') else c.execute('SELECT 1 FROM titulos WHERE pagina=?',(url,)).fetchone()
    if known:continue

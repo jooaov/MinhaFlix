@@ -5,6 +5,7 @@
     <field id="token" type="string" />
     <field id="path" type="string" />
     <field id="payload" type="string" />
+    <field id="timeoutMs" type="integer" value="30000" />
     <field id="result" type="string" />
     <field id="status" type="integer" />
   </interface>

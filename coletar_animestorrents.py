@@ -1,4 +1,5 @@
 """Importa torrents de filmes e episódios do AnimesTorrents."""
+import importacoes
 import argparse,html,json,re,sqlite3,time,socket,urllib.error,msvcrt
 from html.parser import HTMLParser
 from pathlib import Path
@@ -91,12 +92,14 @@ class Recentes(HTMLParser):
    if urlparse(u).netloc==urlparse(BASE).netloc:self.urls.append(u)
 
 def novidades():
+ if importacoes.pausada("anime"):return False
  with sqlite3.connect(DB,timeout=20) as db:
   if not pronto(db):return False
   r=robot();p=Recentes();p.feed(obter(BASE,r).decode('utf8','replace'))
   if not p.urls:raise RuntimeError('Lista de lançamentos não encontrada')
   n=0
   for url in dict.fromkeys(p.urls):
+   if importacoes.pausada("anime"):break
    if db.execute('SELECT 1 FROM paginas WHERE url=?',(url,)).fetchone():continue
    indexar(db,url,r);n+=1
   if n and db.execute('SELECT count(*) FROM paginas WHERE concluida=0').fetchone()[0]==0:shared.export(db)
@@ -104,11 +107,13 @@ def novidades():
   return True
 
 def main():
+ importacoes.aguardar("anime")
  ap=argparse.ArgumentParser();ap.add_argument('--limite',type=int,default=0);args=ap.parse_args()
  with sqlite3.connect(DB,timeout=30) as db:
   schema(db);deduplicar.preparar(db);db.commit();r=robot();mapa=urljoin(BASE,'post-sitemap.xml')
   db.execute('INSERT OR IGNORE INTO anime_mapas(url) VALUES (?)',(mapa,));db.commit()
   while row:=db.execute('SELECT url FROM anime_mapas WHERE concluido=0 LIMIT 1').fetchone():
+   importacoes.aguardar("anime")
    url=row[0];print('Mapa:',url,flush=True);root=ET.fromstring(obter(url,r));kind=root.tag.rsplit('}',1)[-1]
    for node in root:
     loc=next((x.text for x in node if x.tag.rsplit('}',1)[-1]=='loc'),None)
@@ -118,6 +123,7 @@ def main():
    db.execute('UPDATE anime_mapas SET concluido=1 WHERE url=?',(url,));db.commit()
   done=0
   while not args.limite or done<args.limite:
+   importacoes.aguardar("anime")
    row=db.execute("SELECT f.url FROM anime_fila f LEFT JOIN anime_tentativas t ON t.url=f.url WHERE f.concluida=0 AND (t.proxima IS NULL OR t.proxima<=?) ORDER BY f.rowid LIMIT 1",(time.time(),)).fetchone()
    if not row:
     remain=db.execute('SELECT count(*) FROM anime_fila WHERE concluida=0').fetchone()[0]

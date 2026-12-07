@@ -37,12 +37,20 @@ def conectar(path):
     return sqlite3.connect(Path(path).resolve().as_uri() + '?mode=ro', uri=True, timeout=5)
 
 
-def listar(path=None):
+def listar(path=None, *, paginas=None):
     path = Path(path or DB)
-    if not path.is_file():
+    if not path.is_file() or paginas is not None and not paginas:
         return []
+    sql = "SELECT url,nome,tipo,imagem FROM titulos WHERE tipo IN ('movie','tv') AND trim(nome)<>''"
     with closing(conectar(path)) as c:
-        rows = c.execute("SELECT url,nome,tipo,imagem FROM titulos WHERE tipo IN ('movie','tv') AND trim(nome)<>'' ORDER BY url").fetchall()
+        if paginas is None:
+            rows=c.execute(sql+' ORDER BY url').fetchall()
+        else:
+            rows=[]
+            ordenadas=sorted(paginas)
+            for i in range(0,len(ordenadas),400):
+                lote=ordenadas[i:i+400]
+                rows.extend(c.execute(sql+' AND url IN ('+','.join('?' for _ in lote)+') ORDER BY url',lote))
     result = []
     for url, raw, tipo, image in rows:
         nome = limpar_nome(raw)
