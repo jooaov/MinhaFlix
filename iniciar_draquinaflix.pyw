@@ -40,6 +40,6 @@ def main():
  for _ in range(40):
   if ativo(url):webbrowser.open(url);return
   time.sleep(1)
- aviso('O servidor não iniciou. Verifique se o qBittorrent e a interface web na porta 8080 estão ativos. Consulte D:\\torrents\\catalogo-iniciador.log.')
+ aviso(f'O servidor não iniciou. Verifique se o qBittorrent e a interface web na porta 8080 estão ativos. Consulte {ROOT / "catalogo-erros.log"}.')
 
 if __name__=='__main__':main()
