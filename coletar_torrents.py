@@ -25,12 +25,15 @@ AGENT = 'ColetorTorrents/1.0'
 last_request = 0.0
 intervalo_requisicao = 10
 
-def fetch(url, data=None):
+def fetch(url, data=None, *, referer=None):
     global last_request
     for tentativa in range(3):
         wait = intervalo_requisicao - (time.monotonic() - last_request)
         if wait > 0: time.sleep(wait)
-        req = Request(url, data=data, headers={'User-Agent': AGENT})
+        headers={'User-Agent': AGENT}
+        if referer:
+            headers.update({'Referer':referer,'X-Requested-With':'XMLHttpRequest'})
+        req = Request(url, data=data, headers=headers)
         last_request = time.monotonic()
         try:
             with urlopen(req, timeout=45) as response: return response.read()
@@ -88,6 +91,10 @@ def export(db):
     finally:
         if os.path.exists(temp): os.unlink(temp)
 
+def schema(db):
+    db.executescript('CREATE TABLE IF NOT EXISTS paginas (url TEXT PRIMARY KEY, concluida INTEGER DEFAULT 0); CREATE TABLE IF NOT EXISTS links (pagina TEXT, link TEXT, UNIQUE(pagina,link)); CREATE TABLE IF NOT EXISTS mapas (url TEXT PRIMARY KEY, concluido INTEGER DEFAULT 0); CREATE TABLE IF NOT EXISTS detalhes (pagina TEXT PRIMARY KEY, titulo TEXT NOT NULL, imagem TEXT NOT NULL); CREATE TABLE IF NOT EXISTS config (chave TEXT PRIMARY KEY, valor TEXT); CREATE TABLE IF NOT EXISTS opcoes (pagina TEXT NOT NULL, grupo TEXT NOT NULL, indice TEXT NOT NULL, link TEXT NOT NULL, qualidade TEXT NOT NULL, formato TEXT NOT NULL, tamanho TEXT NOT NULL, PRIMARY KEY(pagina,grupo,indice));')
+
+
 def main():
     global intervalo_requisicao
     intervalo_requisicao = 2
@@ -96,7 +103,7 @@ def main():
     ap.add_argument('--limite', type=int, default=0, help='Número máximo de páginas nesta execução; 0 = todas')
     args = ap.parse_args()
     db = sqlite3.connect(PASTA / 'progresso_torrents.sqlite3', timeout=60)
-    db.executescript('CREATE TABLE IF NOT EXISTS paginas (url TEXT PRIMARY KEY, concluida INTEGER DEFAULT 0); CREATE TABLE IF NOT EXISTS links (pagina TEXT, link TEXT, UNIQUE(pagina,link)); CREATE TABLE IF NOT EXISTS mapas (url TEXT PRIMARY KEY, concluido INTEGER DEFAULT 0); CREATE TABLE IF NOT EXISTS detalhes (pagina TEXT PRIMARY KEY, titulo TEXT NOT NULL, imagem TEXT NOT NULL); CREATE TABLE IF NOT EXISTS config (chave TEXT PRIMARY KEY, valor TEXT); CREATE TABLE IF NOT EXISTS opcoes (pagina TEXT NOT NULL, grupo TEXT NOT NULL, indice TEXT NOT NULL, link TEXT NOT NULL, qualidade TEXT NOT NULL, formato TEXT NOT NULL, tamanho TEXT NOT NULL, PRIMARY KEY(pagina,grupo,indice));')
+    schema(db)
     if not db.execute("SELECT 1 FROM config WHERE chave='metadados_v1'").fetchone():
         db.execute('UPDATE paginas SET concluida=0'); db.execute("INSERT INTO config VALUES ('metadados_v1','1')"); db.commit()
     if not db.execute("SELECT 1 FROM config WHERE chave='variantes_v1'").fetchone():

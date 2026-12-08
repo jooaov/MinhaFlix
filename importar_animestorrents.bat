@@ -1,4 +1,4 @@
 @echo off
-cd /d D:\torrents
+cd /d "%~dp0"
 python coletar_animestorrents.py
 pause

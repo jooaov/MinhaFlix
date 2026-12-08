@@ -8,12 +8,14 @@ import atualizar_novidades
 import coletar_baixetorrent
 import coletar_animestorrents
 import coletar_torrentfilmeshd
+import coletar_apachetorrents
 import coletar_filmeflix
 import coletar_redecanais
 import redecanais_metadados
 import redecanais_direto
 import coletar_embedyplayer
 import importacoes
+import filmes_manuais_drive
 import validar_redecanais
 import abyss_duplicatas
 import atualizar_animefire
@@ -51,6 +53,7 @@ VERIFICAR_NOVIDADES = threading.Event()
 VERIFICAR_BAIXE = threading.Event()
 VERIFICAR_ANIME = threading.Event()
 VERIFICAR_TORRENTHD = threading.Event()
+VERIFICAR_APACHE = threading.Event()
 VERIFICAR_FILMEFLIX = threading.Event()
 VERIFICAR_ANIMEFIRE = threading.Event()
 VERIFICAR_REDECANAIS = threading.Event()
@@ -58,6 +61,7 @@ VERIFICAR_EMBEDY = threading.Event()
 ENCERRAR_NOVIDADES = threading.Event()
 ESTADO_ATUALIZACAO = {'planeta': {'estado':'aguardando', 'mensagem':'Aguardando verificação'}, 'baixe': {'estado':'aguardando', 'mensagem':'Aguardando verificação'}, 'anime': {'estado':'aguardando', 'mensagem':'Aguardando verificação'}, 'torrenthd': {'estado':'aguardando', 'mensagem':'Aguardando verificação'}, 'filmeflix': {'estado':'aguardando', 'mensagem':'Aguardando verificação'}, 'animefire': {'estado':'aguardando', 'mensagem':'Aguardando verificação'}}
 ESTADO_ATUALIZACAO_LOCK = threading.Lock()
+ESTADO_ATUALIZACAO['apache'] = {'estado':'aguardando_importacao','mensagem':'Aguardando conclusão da importação inicial'}
 ESTADO_ATUALIZACAO['redecanais'] = {'estado':'aguardando','mensagem':'Aguardando importacao'}
 
 def rotina_atualizacao(nome, trigger, stop, verificar, pronto):
@@ -269,7 +273,7 @@ CATALOGO_CACHE = {'ate': 0, 'itens': None, 'grupos': None, 'revisao': None}
 
 def revisao_fontes():
     revisao=[]
-    bancos=(DB,animefire_direto.catalogo.DB,coletar_filmeflix.DB)
+    bancos=(DB,animefire_direto.catalogo.DB,coletar_filmeflix.DB,filmes_manuais_drive.DB)
     for banco in bancos:
         for caminho in (banco,banco.with_name(banco.name+'-wal')):
             try:
@@ -358,8 +362,9 @@ def carregar_itens():
             for xt in q.get('xt', []):
                 match=re.fullmatch(r'(?i)urn:btmh:1220([0-9a-f]{64})',xt)
                 if match:hash_=match.group(1)[:40].lower();torrent_v2=True;break
-        result.append({'id':hashlib.sha256((page+'\n'+link+'\n'+grupo+'\n'+indice).encode()).hexdigest(), 'nome':name, 'idioma':{'dual_audio':'Dual áudio','dublado':'Dublado','legendado':'Legendado','nacional':'Nacional'}.get(grupo, grupo.replace('_',' ').title()), 'qualidade':qualidade, 'formato':formato, 'episodio':episodio(formato, q.get('dn',[''])[0]), 'tamanho':tamanho, 'pagina':page, 'fonte':({'www.baixetorrent.org':'BaixeTorrent','www.animestorrents.com':'AnimesTorrents','www.torrentfilmeshd1.org':'Torrent Filmes HD'}.get(urllib.parse.urlparse(page).hostname,'Planeta Filmes')), 'imagem':imagem, 'versao':q.get('dn', [''])[0], 'hash':hash_, 'torrent_v2':torrent_v2, 'link':link})
+        result.append({'id':hashlib.sha256((page+'\n'+link+'\n'+grupo+'\n'+indice).encode()).hexdigest(), 'nome':name, 'idioma':{'dual_audio':'Dual áudio','dublado':'Dublado','legendado':'Legendado','nacional':'Nacional'}.get(grupo, grupo.replace('_',' ').title()), 'qualidade':qualidade, 'formato':formato, 'episodio':episodio(formato, q.get('dn',[''])[0]), 'tamanho':tamanho, 'pagina':page, 'fonte':({'www.baixetorrent.org':'BaixeTorrent','www.animestorrents.com':'AnimesTorrents','www.torrentfilmeshd1.org':'Torrent Filmes HD','apachetorrents.com':'ApacheTorrents'}.get(urllib.parse.urlparse(page).hostname,'Planeta Filmes')), 'imagem':imagem, 'versao':q.get('dn', [''])[0], 'hash':hash_, 'torrent_v2':torrent_v2, 'link':link})
     result.extend(animefire_direto.listar())
+    result.extend(filmes_manuais_drive.itens())
     result=imdb_dados.aplicar(tmdb_dados.enriquecer(result))
     for item in result:
         if item.get('embedy_url') or item.get('embedy_serie'):
@@ -711,11 +716,19 @@ progress{accent-color:#ad88dc}.acoes .excluir{background:#684782}.tabs button.at
 .energia-pc .acoes{margin-top:10px}
 .energia-pc [hidden]{display:none}
 #energia-cancelar{background:#57466f}
+.filmes-manuais{max-width:780px;margin:0 auto}
+.filmes-manuais form{display:grid;gap:8px;margin:0 0 20px}
+.filmes-manuais input{width:100%;box-sizing:border-box}
+.filmes-manuais form button{justify-self:start}
+.filmes-manuais article{padding:12px 0;border-bottom:1px solid #544465}
+.filmes-manuais article strong{display:block;margin-bottom:8px}
+#manual-midia iframe,#manual-midia video{display:block;width:100%;min-height:220px;background:#101018;border:0;aspect-ratio:16/9}
+#manual-dialog{width:min(900px,90vw)}
 .importacoes{margin-block:8px}.importacoes summary{cursor:pointer}
 .importacao-linha{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;padding:7px 0;border-bottom:1px solid #544465}
 .importacao-linha small{grid-column:1/-1}.importacao-linha button{min-width:82px}
 </style>
-<header><div class="cabecalho-topo"><h1 class="marca-draquina"><img src="/draquina-gatos.jpg" alt="As gatas da Draquinhaflix"><span>Draquinhaflix</span><small>🐾</small></h1><nav class="tabs" aria-label="Navegação principal"><button id="aba-catalogo" class="ativo">Catálogo</button><button id="aba-favoritos">Favoritos</button><button id="aba-continuar">Continuar assistindo</button><button id="aba-downloads">Downloads</button><button id="aba-biblioteca">Vídeos baixados</button></nav><details class="menu-servidor"><summary>Servidor</summary><div class="painel-servidor"><button id="atualizar-repositorio" type="button">Buscar novos títulos</button><button id="revisar-seeds" type="button">Revisar torrents com 0 seeds</button><div class="reserva-controle"><label for="reserva-segundos">Reserva de reprodução (segundos)</label><div class="acoes"><input id="reserva-segundos" type="number" min="30" max="300" step="1" inputmode="numeric"><button id="salvar-reserva" type="button">Alterar</button></div><small id="reserva-status" role="status">De 30 a 300 segundos.</small></div><p><small id="espaco-livre" role="status"></small></p><p><small id="estado-repositorio" role="status"></small></p><details class="importacoes"><summary>Importações</summary><div id="controles-importacao"></div><small id="aviso-importacao" role="status"></small></details><p><small id="estado-titulo" role="status"></small></p><details class="energia-pc" id="energia-pc"><summary>Energia do PC</summary><label for="energia-minutos">Desligar em quantos minutos?</label><input id="energia-minutos" type="number" min="1" step="1" inputmode="numeric" value="30"><div class="acoes"><button id="energia-agendar" type="button">Agendar desligamento</button><button id="energia-agora" type="button">Desligar agora</button><button id="energia-cancelar" type="button" hidden>Cancelar desligamento</button></div><p><small id="energia-status" role="status"></small></p></details></div></details></div><div class="barra-catalogo"><input id="busca" placeholder="Buscar título, ator, gênero..." aria-label="Buscar título, ator ou gênero" autocomplete="off"><div class="filtros"><label>Ordenar <select id="ordenar"><option value="nome">Nome</option><option value="nota">Nota IMDb</option><option value="data">Lançamento</option></select></label><label>Tipo <select id="tipo"><option value="">Todos</option><option value="tv">Séries</option><option value="movie">Filmes</option></select></label><label>Gênero <select id="genero"><option value="">Todos</option></select></label><label>Streaming <select id="streaming"><option value="">Todos</option><option value="netflix">Netflix</option><option value="prime">Prime Video</option><option value="disney">Disney+</option><option value="apple">Apple TV+</option><option value="max">Max</option></select></label><button id="saga-abrir" type="button" aria-haspopup="dialog">Sagas</button><select id="saga" hidden aria-label="Saga selecionada"><option value="">Todas</option></select></div></div><div id="filtros-ativos" class="filtros-ativos" aria-label="Filtros ativos" hidden></div></header><main><div id="msg"></div><section id="continuar-area" hidden><h2>Favoritos</h2><div id="continuar-cards" class="continuar-grid"></div></section><section id="ficha-pagina" class="ficha" hidden></section><div id="catalogo-area"><p><small id="total">Pantufando 🐾</small></p><div class="grid" id="lista"></div><div id="sentinela-catalogo" style="height:1px"></div><p id="estado-carregamento" role="status"></p><button id="carregar-mais" type="button" hidden>Carregar mais</button></div></main><footer><a href="https://www.themoviedb.org/"><img src="/tmdb-logo.svg" alt="TMDB" style="width:80px;height:auto;vertical-align:middle"></a> · This product uses the TMDB API but is not endorsed or certified by TMDB.</footer><dialog id="saga-modal" aria-labelledby="saga-titulo"><h2 id="saga-titulo">Sagas</h2><div id="saga-cards" class="saga-cards"></div><form method="dialog"><button class="fechar">Fechar</button></form></dialog><dialog id="modal"><h2 id="modal-titulo"></h2><div id="opcoes"></div><button class="fechar" id="fechar">Fechar</button></dialog><dialog id="player-modal"><h2 id="player-titulo"></h2><p id="player-info"></p><video id="video" controls playsinline preload="metadata" style="width:100%;background:black"></video><div class="acoes"><label>Legenda <select id="legenda-selecionada"><option value="">Sem legenda</option></select></label><label>Ajuste (segundos) <input id="legenda-ajuste" type="number" min="-600" max="600" step="0.5" value="0" style="width:80px"></label></div><button id="player-inicio" type="button" class="fechar">Começar do zero</button><button id="player-fechar" class="fechar">Fechar player</button></dialog><script src="/hls.min.js"></script><script>
+<header><div class="cabecalho-topo"><h1 class="marca-draquina"><img src="/draquina-gatos.jpg" alt="As gatas da Draquinhaflix"><span>Draquinhaflix</span><small>🐾</small></h1><nav class="tabs" aria-label="Navegação principal"><button id="aba-catalogo" class="ativo">Catálogo</button><button id="aba-favoritos">Favoritos</button><button id="aba-continuar">Continuar assistindo</button><button id="aba-downloads">Downloads</button><button id="aba-biblioteca">Vídeos baixados</button><button id="aba-manuais">Filmes manuais</button></nav><details class="menu-servidor"><summary>Servidor</summary><div class="painel-servidor"><button id="atualizar-repositorio" type="button">Buscar novos títulos</button><button id="revisar-seeds" type="button">Revisar torrents com 0 seeds</button><div class="reserva-controle"><label for="reserva-segundos">Reserva de reprodução (segundos)</label><div class="acoes"><input id="reserva-segundos" type="number" min="30" max="300" step="1" inputmode="numeric"><button id="salvar-reserva" type="button">Alterar</button></div><small id="reserva-status" role="status">De 30 a 300 segundos.</small></div><p><small id="espaco-livre" role="status"></small></p><p><small id="estado-repositorio" role="status"></small></p><details class="importacoes"><summary>Importações</summary><div id="controles-importacao"></div><small id="aviso-importacao" role="status"></small></details><p><small id="estado-titulo" role="status"></small></p><details class="energia-pc" id="energia-pc"><summary>Energia do PC</summary><label for="energia-minutos">Desligar em quantos minutos?</label><input id="energia-minutos" type="number" min="1" step="1" inputmode="numeric" value="30"><div class="acoes"><button id="energia-agendar" type="button">Agendar desligamento</button><button id="energia-agora" type="button">Desligar agora</button><button id="energia-cancelar" type="button" hidden>Cancelar desligamento</button></div><p><small id="energia-status" role="status"></small></p></details></div></details></div><div class="barra-catalogo"><input id="busca" placeholder="Buscar título, ator, gênero..." aria-label="Buscar título, ator ou gênero" autocomplete="off"><div class="filtros"><label>Ordenar <select id="ordenar"><option value="nome">Nome</option><option value="nota">Nota IMDb</option><option value="data">Lançamento</option></select></label><label>Tipo <select id="tipo"><option value="">Todos</option><option value="tv">Séries</option><option value="movie">Filmes</option></select></label><label>Gênero <select id="genero"><option value="">Todos</option></select></label><label>Streaming <select id="streaming"><option value="">Todos</option><option value="netflix">Netflix</option><option value="prime">Prime Video</option><option value="disney">Disney+</option><option value="apple">Apple TV+</option><option value="max">Max</option></select></label><button id="saga-abrir" type="button" aria-haspopup="dialog">Sagas</button><select id="saga" hidden aria-label="Saga selecionada"><option value="">Todas</option></select></div></div><div id="filtros-ativos" class="filtros-ativos" aria-label="Filtros ativos" hidden></div></header><main><div id="msg"></div><section id="continuar-area" hidden><h2>Favoritos</h2><div id="continuar-cards" class="continuar-grid"></div></section><section id="ficha-pagina" class="ficha" hidden></section><section id="filmes-manuais" class="filmes-manuais" hidden><h2>Filmes manuais</h2><form id="manual-form"><label for="manual-nome">Título</label><input id="manual-nome" placeholder="Título (ano)" required maxlength="160"><label for="manual-url">Link do filme</label><input id="manual-url" type="url" required maxlength="4096" placeholder="Drive, link direto ou página do filme" aria-describedby="manual-ajuda"><small id="manual-ajuda">Para adicionar um filme de uma pasta do Drive, copie o link do arquivo. Você também pode salvar a pasta para abrir depois.</small><label for="manual-legenda">Link da legenda SRT no Google Drive (opcional)</label><input id="manual-legenda" type="url" maxlength="4096" placeholder="Link do arquivo .srt"><label for="manual-imdb">Identificador IMDb (opcional)</label><input id="manual-imdb" placeholder="tt0286751" maxlength="14"><button type="submit">Salvar</button></form><p id="manual-status" role="status"></p><div id="manual-lista"></div></section><div id="catalogo-area"><p><small id="total">Pantufando 🐾</small></p><div class="grid" id="lista"></div><div id="sentinela-catalogo" style="height:1px"></div><p id="estado-carregamento" role="status"></p><button id="carregar-mais" type="button" hidden>Carregar mais</button></div></main><footer><a href="https://www.themoviedb.org/"><img src="/tmdb-logo.svg" alt="TMDB" style="width:80px;height:auto;vertical-align:middle"></a> · This product uses the TMDB API but is not endorsed or certified by TMDB.</footer><dialog id="saga-modal" aria-labelledby="saga-titulo"><h2 id="saga-titulo">Sagas</h2><div id="saga-cards" class="saga-cards"></div><form method="dialog"><button class="fechar">Fechar</button></form></dialog><dialog id="modal"><h2 id="modal-titulo"></h2><div id="opcoes"></div><button class="fechar" id="fechar">Fechar</button></dialog><dialog id="player-modal"><h2 id="player-titulo"></h2><p id="player-info"></p><video id="video" controls playsinline preload="metadata" style="width:100%;background:black"></video><div class="acoes"><label>Legenda <select id="legenda-selecionada"><option value="">Sem legenda</option></select></label><label>Ajuste (segundos) <input id="legenda-ajuste" type="number" min="-600" max="600" step="0.5" value="0" style="width:80px"></label></div><button id="player-inicio" type="button" class="fechar">Começar do zero</button><button id="player-fechar" class="fechar">Fechar player</button></dialog><script src="/hls.min.js"></script><script>
 let itens=[], downloads={}, streams={}, biblioteca=[], aba='catalogo'; const lista=document.querySelector('#lista'), msg=document.querySelector('#msg');
 function generosLista(){let sel=document.querySelector('#genero'),anterior=sel.value,map=new Map();for(let x of itens){if(x.anime)continue;(x.genero_ids||[]).forEach((id,i)=>map.set(String(id),(x.generos||[])[i]||String(id)))}let op=[...map.entries()].sort((a,b)=>a[1].localeCompare(b[1],'pt-BR'));sel.replaceChildren(new Option('Todos',''),new Option('Anime','anime'));for(let [id,nome] of op)sel.add(new Option(nome,id));sel.add(new Option('Adam Driver','adam_driver'));sel.value=anterior}function ordenarGrupos(grupos){let o=document.querySelector('#ordenar').value;grupos.sort((a,b)=>{let x=a[0],y=b[0];if(o==='nota'){if(x.nota==null||y.nota==null){if(x.nota!=null)return -1;if(y.nota!=null)return 1}else if(x.nota!==y.nota)return y.nota-x.nota}if(o==='data'){if(!x.data||!y.data){if(x.data)return -1;if(y.data)return 1}else if(x.data!==y.data)return y.data.localeCompare(x.data)}return (x.nome||x.titulo).localeCompare(y.nome||y.titulo,'pt-BR')});return grupos}
 async function atualizar(){if(aba==='catalogo'){try{let r=await fetch('/api/catalogo-status');if(r.ok)downloads=await r.json()}catch(e){}return}try{let r=await fetch('/api/lista');if(!r.ok)throw Error(await r.text());let d=await r.json();itens=d.itens;downloads=d.downloads;streams=d.streams||{};generosLista();msg.textContent='';render()}catch(e){msg.textContent='Não foi possível atualizar: '+e.message}}
@@ -759,7 +772,7 @@ async function estadoRepositorio(){
         const r=await fetch('/api/atualizacao');
         if(!r.ok)throw Error(await r.text());
         const d=await r.json();
-        document.querySelector('#estado-repositorio').textContent='Planeta: '+d.planeta.mensagem+' · BaixeTorrent: '+d.baixe.mensagem+' · AnimesTorrents: '+d.anime.mensagem+' · Torrent Filmes HD: '+d.torrenthd.mensagem+' · FilmeFlix: '+d.filmeflix.mensagem+' · AnimeFire: '+d.animefire.mensagem+(d.embedy?' · EmbedyPlayer: '+d.embedy.mensagem:'');
+        document.querySelector('#estado-repositorio').textContent='Planeta: '+d.planeta.mensagem+' · BaixeTorrent: '+d.baixe.mensagem+' · AnimesTorrents: '+d.anime.mensagem+' · Torrent Filmes HD: '+d.torrenthd.mensagem+' · ApacheTorrents: '+d.apache.mensagem+' · FilmeFlix: '+d.filmeflix.mensagem+' · AnimeFire: '+d.animefire.mensagem+(d.embedy?' · EmbedyPlayer: '+d.embedy.mensagem:'');
         mostrarControlesImportacao(d.controles);
     }catch(e){
         document.querySelector('#estado-repositorio').textContent='Não foi possível consultar atualização: '+e.message;
@@ -811,8 +824,85 @@ setInterval(consultarEnergia,5000);
 async function carregarReserva(){try{let r=await fetch('/api/reserva-streaming');if(!r.ok)throw Error();let d=await r.json();document.querySelector('#reserva-segundos').value=d.segundos}catch(e){document.querySelector('#reserva-status').textContent='Não foi possível consultar a reserva.'}}
 document.querySelector('#salvar-reserva').onclick=async()=>{let input=document.querySelector('#reserva-segundos'),status=document.querySelector('#reserva-status');if(!input.validity.valid||!input.value){status.textContent='Informe um número inteiro de 30 a 300 segundos.';return}try{let d=await pedido('/api/reserva-streaming',{segundos:Number(input.value)});input.value=d.segundos;status.textContent='Reserva salva: '+d.segundos+' segundos. Vale para novas reproduções.'}catch(e){status.textContent='Não foi possível salvar: '+e.message}};carregarReserva();
 document.querySelector('#atualizar-repositorio').onclick=async()=>{try{let r=await fetch('/api/atualizar-repositorio',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw Error(await r.text());await estadoRepositorio()}catch(e){document.querySelector('#estado-repositorio').textContent='Erro: '+e.message}};estadoRepositorio();setInterval(estadoRepositorio,5000);
-function mudarAba(nome){document.body.classList.remove('ficha-aberta');document.querySelector('#ficha-pagina').hidden=true;document.querySelector('#catalogo-area').hidden=false;document.querySelector('#continuar-area').hidden=nome!=='catalogo';if(nome!==aba){geracaoCatalogo++;if(controladorCatalogo)controladorCatalogo.abort();botaoMais.hidden=true;estadoCarga.textContent=''}aba=nome;document.querySelector('#ordenar').closest('label').style.display=nome==='favoritos'?'none':'';mostrarFiltrosAtivos();document.querySelector('#aba-catalogo').classList.toggle('ativo',nome==='catalogo');document.querySelector('#aba-favoritos').classList.toggle('ativo',nome==='favoritos');document.querySelector('#aba-continuar').classList.toggle('ativo',nome==='continuar');document.querySelector('#aba-downloads').classList.toggle('ativo',nome==='downloads');document.querySelector('#aba-biblioteca').classList.toggle('ativo',nome==='biblioteca');if(nome==='continuar')mostrarContinuar();else if(nome==='biblioteca')carregarBiblioteca();else if(nome==='downloads')atualizar();else {iniciarCatalogo();if(nome==='catalogo')carregarContinuar()}}
+function mudarAba(nome){document.body.classList.remove('ficha-aberta');document.querySelector('#ficha-pagina').hidden=true;document.querySelector('#catalogo-area').hidden=nome==='manuais';document.querySelector('#filmes-manuais').hidden=nome!=='manuais';document.querySelector('#continuar-area').hidden=nome!=='catalogo';if(nome!==aba){geracaoCatalogo++;if(controladorCatalogo)controladorCatalogo.abort();botaoMais.hidden=true;estadoCarga.textContent=''}aba=nome;document.querySelector('#ordenar').closest('label').style.display=nome==='favoritos'?'none':'';mostrarFiltrosAtivos();document.querySelector('#aba-catalogo').classList.toggle('ativo',nome==='catalogo');document.querySelector('#aba-favoritos').classList.toggle('ativo',nome==='favoritos');document.querySelector('#aba-continuar').classList.toggle('ativo',nome==='continuar');document.querySelector('#aba-downloads').classList.toggle('ativo',nome==='downloads');document.querySelector('#aba-biblioteca').classList.toggle('ativo',nome==='biblioteca');document.querySelector('#aba-manuais').classList.toggle('ativo',nome==='manuais');if(nome==='manuais')mostrarFilmesManuais();else if(nome==='continuar')mostrarContinuar();else if(nome==='biblioteca')carregarBiblioteca();else if(nome==='downloads')atualizar();else {iniciarCatalogo();if(nome==='catalogo')carregarContinuar()}}
 document.querySelector('#aba-favoritos').onclick=()=>mudarAba('favoritos');document.querySelector('#aba-continuar').onclick=()=>mudarAba('continuar');document.querySelector('#aba-biblioteca').onclick=()=>mudarAba('biblioteca');document.querySelector('#aba-catalogo').onclick=()=>mudarAba('catalogo');document.querySelector('#aba-downloads').onclick=()=>mudarAba('downloads');
+const manualChave='draquinhaflix.filmesManuais.v1';
+const manualForm=document.querySelector('#manual-form');
+const manualLista=document.querySelector('#manual-lista');
+const manualStatus=document.querySelector('#manual-status');
+function prepararCadastroManual(filme){
+    document.querySelector('#manual-nome').value=filme.nome;
+    document.querySelector('#manual-url').value=filme.url;
+    document.querySelector('#manual-legenda').value=filme.legenda||'';
+    document.querySelector('#manual-imdb').value=filme.imdb_id||'';
+    document.querySelector('#manual-nome').focus();
+}
+
+async function mostrarFilmesManuais(){
+    try{
+        const resposta=await fetch('/api/filmes-manuais');
+        if(!resposta.ok)throw Error('Falha ao carregar os filmes do servidor.');
+        const filmes=await resposta.json();
+        manualLista.replaceChildren();
+        for(const filme of filmes){
+            const linha=document.createElement('article');
+            texto('strong',filme.nome,linha);
+            const acoes=document.createElement('div');
+            acoes.className='acoes';
+            botaoAcao('Ver no catálogo',()=>{
+                mudarAba('catalogo');
+                abrirFicha({pagina:filme.pagina,nome:filme.nome});
+            },acoes);
+            botaoAcao('Editar',()=>prepararCadastroManual(filme),acoes);
+            botaoAcao('Remover',async()=>{
+                if(!confirm('Remover esta fonte do catálogo?'))return;
+                try{
+                    await pedido('/api/filmes-manuais',{acao:'remover',id:filme.id});
+                    await mostrarFilmesManuais();
+                    manualStatus.textContent='Fonte removida.';
+                }catch(e){manualStatus.textContent=e.message}
+            },acoes);
+            linha.append(acoes);
+            manualLista.append(linha);
+        }
+        const legados=JSON.parse(localStorage.getItem(manualChave)||'[]');
+        for(const filme of Array.isArray(legados)?legados:[]){
+            if(!filme?.url||filmes.some(f=>f.url===filme.url))continue;
+            const linha=document.createElement('article');
+            texto('strong',filme.nome+' · salvo neste navegador',linha);
+            const link=new URL(filme.url);
+            if(link.origin==='https://drive.google.com'){
+                botaoAcao('Preparar cadastro no catálogo',()=>prepararCadastroManual(filme),linha);
+            }else if(['http:','https:'].includes(link.protocol)){
+                const abrir=document.createElement('a');
+                abrir.href=link.href;abrir.target='_blank';abrir.rel='noopener noreferrer';
+                abrir.textContent='Abrir link original';linha.append(abrir);
+            }
+            manualLista.append(linha);
+        }
+        manualStatus.textContent=manualLista.childElementCount?'':'Nenhum filme adicionado.';
+    }catch(e){manualStatus.textContent=e.message}
+}
+
+manualForm.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const button=manualForm.querySelector('button');
+    button.disabled=true;
+    manualStatus.textContent='Verificando o vídeo no Drive…';
+    try{
+        await pedido('/api/filmes-manuais',{acao:'salvar',
+            nome:document.querySelector('#manual-nome').value,
+            url:document.querySelector('#manual-url').value,
+            legenda:document.querySelector('#manual-legenda').value,
+            imdb:document.querySelector('#manual-imdb').value});
+        manualForm.reset();
+        await mostrarFilmesManuais();
+        manualStatus.textContent='Filme incluído no catálogo. Buscando os metadados.';
+    }catch(e){manualStatus.textContent=e.message}
+    finally{button.disabled=false}
+});
+document.querySelector('#aba-manuais').onclick=()=>mudarAba('manuais');
+
 function estado(t){if(t.progress>=1&&t.extracao?.estado==='em_andamento')return 'Extraindo arquivos';if(t.progress>=1&&t.extracao?.estado==='erro')return 'Erro ao extrair: '+t.extracao.mensagem;let st=t.state||'';if(st.startsWith('stopped')||st.startsWith('paused'))return 'Pausado';if(st==='metaDL'||st==='forcedMetaDL')return 'Buscando metadados';if(st.toLowerCase().includes('error')||st==='missingFiles')return 'Erro no download';if(t.progress>=1)return 'Concluído';if(st.toLowerCase().includes('stalled'))return 'Aguardando fontes';return 'Em andamento'}
 async function acao(item,tipo,botao){if(tipo==='excluir'&&!confirm('Excluir este download e apagar os arquivos baixados do PC? Esta ação pode ser irreversível.'))return;botao.disabled=true;try{let r=await fetch('/api/controle',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hash:item.hash,acao:tipo})});let d=await r.json();if(!r.ok)throw Error(d.erro||'Falha no qBittorrent');await atualizar();if(fichaAtual)await recarregarFicha(fichaAtual)}catch(e){alert(e.message);botao.disabled=false}}
 const modal=document.querySelector('#modal');document.querySelector('#fechar').onclick=()=>modal.close();
@@ -825,7 +915,7 @@ async function revisarTitulo(item,botao,aviso){
         let dados=await pedido('/api/revisar-titulo',{pagina:item.pagina});
         while(true){
             aviso.textContent=dados.mensagem;
-            if(dados.estado==='concluida'){
+            if(dados.estado==='concluida'||dados.estado==='erro'){
                 await atualizar();
                 if(fichaAtual===item)await recarregarFicha(item,dados.mensagem);
                 break;
@@ -931,6 +1021,7 @@ function escolherVideos(videos){document.querySelector('#modal-titulo').textCont
 
 function renderBiblioteca(termo){let porPagina=new Map(itens.map(x=>[x.pagina,x]));let genero=document.querySelector('#genero').value;for(let x of biblioteca){let dados=porPagina.get(x.pagina);if(dados)Object.assign(x,{nota:dados.nota,data:dados.data,genero_ids:dados.genero_ids,anime:dados.anime})}let filtrados=biblioteca.filter(x=>x.titulo.toLocaleLowerCase().includes(termo)&&(!genero||(genero==='anime'?x.anime:!x.anime&&(x.genero_ids||[]).some(id=>String(id)===genero))));let groups=new Map();for(let x of filtrados){let k=x.pagina;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x)}let ordenados=ordenarGrupos([...groups.values()]);document.querySelector('#total').textContent=ordenados.length+' títulos prontos para assistir';for(let xs of ordenados){let x=xs[0];let card=document.createElement('div');card.className='card';let art=document.createElement('div');art.className='art';if(x.imagem){let img=document.createElement('img');img.src=x.imagem;img.loading='lazy';img.alt='';img.onerror=()=>{img.remove();art.textContent='▶'};art.append(img)}else art.textContent='▶';let body=document.createElement('div');body.className='content';let name=document.createElement('div');name.className='name';name.textContent=x.titulo;let stat=document.createElement('div');stat.className='status';let recentes=xs.filter(v=>v.historico).sort((a,b)=>b.historico.atualizado-a.historico.atualizado);stat.textContent=recentes.length?'Último assistido: '+(recentes[0].episodio||recentes[0].arquivo):xs.length+' vídeo(s) disponível(is)';let b=document.createElement('button');b.textContent='Assistir';b.onclick=()=>escolherVideos(xs);let detalhe=document.createElement('button');detalhe.textContent='Detalhes e elenco';detalhe.onclick=()=>detalhes(x);body.append(name,stat,b,detalhe);card.append(art,body);lista.append(card)}}
 function render(){
+ if(aba==='manuais')return;
  if(aba==='continuar'){mostrarContinuar();return}
  if(aba==='catalogo'||aba==='favoritos'){iniciarCatalogo();return}let termo=document.querySelector('#busca').value.toLocaleLowerCase();lista.replaceChildren();if(aba==='biblioteca'){renderBiblioteca(termo);return}let fontesPorTitulo=new Map();for(const x of itens){let k=x.nome.trim().toLocaleLowerCase();if(!fontesPorTitulo.has(k))fontesPorTitulo.set(k,new Set());fontesPorTitulo.get(k).add(x.fonte)}
  let genero=document.querySelector('#genero').value;let filtrados=itens.filter(x=>x.nome.toLocaleLowerCase().includes(termo)&&(!genero||(genero==='anime'?x.anime:!x.anime&&(x.genero_ids||[]).some(id=>String(id)===genero))));let grupos=[];
@@ -1074,7 +1165,8 @@ function renderFicha(d,item,mensagem=''){
         try{await recarregarFicha(item,'Informações e status recarregados.')}
         catch(erro){aviso.textContent=erro.message;botao.disabled=false}
     },opcoes);
-    if(!d.somente_metadados)botaoAcao(isSerie?'Buscar novos episódios e fontes':'Buscar novas fontes',e=>revisarTitulo(item,e.currentTarget,aviso),opcoes);
+    const apenasDrive=versions.length&&versions.every(v=>v.manual_drive);
+    if(!d.somente_metadados&&!apenasDrive)botaoAcao(isSerie?'Buscar novos episódios e fontes':'Buscar novas fontes',e=>revisarTitulo(item,e.currentTarget,aviso),opcoes);
     box.append(identidade,resumo);panel.append(box);
     const barra=document.createElement('div');
     barra.className='ficha-barra-acoes';
@@ -1266,6 +1358,10 @@ class Handler(BaseHTTPRequestHandler):
         if u.path=='/':
             VERIFICAR_NOVIDADES.set(); VERIFICAR_BAIXE.set(); VERIFICAR_ANIME.set(); VERIFICAR_TORRENTHD.set()
             return self.reply(200,PAGE,'text/html; charset=utf-8')
+        if u.path=='/api/filmes-manuais':
+            return self.reply(200,json.dumps(filmes_manuais_drive.cadastrados(),ensure_ascii=False),'application/json; charset=utf-8')
+        if u.path.startswith('/manual-drive/'):
+            return filmes_manuais_drive.servir(self,u.path,u.query)
         if u.path=='/api/energia-pc':
             return self.reply(200,json.dumps(DESLIGAMENTO_PC.estado(),ensure_ascii=False),'application/json; charset=utf-8')
         if u.path=='/api/sagas':
@@ -1324,7 +1420,7 @@ class Handler(BaseHTTPRequestHandler):
                     pagina=item['pagina']
                 relacionados=[x for x in grupo if not x.get('redecanais_metadados') and not x.get('animefire_titulo') and not x.get('direto')]
                 relacionados.extend(redecanais_direto.fontes(grupo))
-                relacionados.extend(x for x in grupo if x.get('embedy_url'))
+                relacionados.extend(x for x in grupo if x.get('embedy_url') or x.get('manual_drive'))
                 for x in grupo:
                     if x.get('animefire_titulo') or x.get('filmeflix_titulo'):relacionados.extend(animefire_direto.episodios_pagina(x['pagina']))
                     if x.get('embedy_serie'):relacionados.extend(animefire_direto.embedy_direto.episodios_serie(x['pagina']))
@@ -1361,7 +1457,7 @@ class Handler(BaseHTTPRequestHandler):
                 if item.get('redecanais_metadados'):
                     metadata=redecanais_metadados.metadata(item,tmdb_dados,imdb_dados,prioridade=True)
                 else:
-                    tmdb_dados.agendar(pagina,item['nome'],True)
+                    tmdb_dados.agendar(pagina,item['nome'],True,tipo_esperado='movie' if item.get('manual_drive') else None,imdb_id=item.get('manual_imdb'))
                     metadata=imdb_dados.metadata(pagina,tmdb_dados.resultado(pagina))
                 hist=[v for v in historico_catalogo() if v.get('pagina') in paginas]
                 historico_ids={v['id'] for v in hist}
@@ -1386,7 +1482,9 @@ class Handler(BaseHTTPRequestHandler):
                 m=re.fullmatch(r'/legendas/([0-9a-f]{64})\.(srt|vtt)',u.path)
                 if not m: return self.reply(404,'Legenda não encontrada')
                 shift=urllib.parse.parse_qs(u.query).get('ajuste',['0'])[0]
-                return self.reply(200,subdl_legendas.render(m.group(1),m.group(2),shift),'text/vtt; charset=utf-8' if m.group(2)=='vtt' else 'application/x-subrip; charset=utf-8')
+                filme=filmes_manuais_drive.buscar(m.group(1))
+                conteudo=filme['legenda'] if filme and filme['legenda'] else None
+                return self.reply(200,subdl_legendas.render(m.group(1),m.group(2),shift,conteudo=conteudo),'text/vtt; charset=utf-8' if m.group(2)=='vtt' else 'application/x-subrip; charset=utf-8')
             except Exception as exc:return self.reply(400,str(exc))
         if u.path=='/draquina-icone.ico':
             data=(PASTA/'draquina_icone.ico').read_bytes()
@@ -1416,7 +1514,7 @@ class Handler(BaseHTTPRequestHandler):
             if item.get('redecanais_metadados'):
                 info=redecanais_metadados.metadata(item,tmdb_dados,imdb_dados,prioridade=True)
                 return self.reply(200,json.dumps(info,ensure_ascii=False),'application/json; charset=utf-8')
-            tmdb_dados.agendar(pagina,item['nome'],True)
+            tmdb_dados.agendar(pagina,item['nome'],True,tipo_esperado='movie' if item.get('manual_drive') else None,imdb_id=item.get('manual_imdb'))
             return self.reply(200,json.dumps(imdb_dados.metadata(pagina,tmdb_dados.resultado(pagina)),ensure_ascii=False),'application/json; charset=utf-8')
         if u.path=='/api/seeds':
             try:
@@ -1515,6 +1613,11 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:return self.reply(500,str(e))
         if u.path.startswith('/video/'):
             vid=u.path[len('/video/'): ]
+            filme=filmes_manuais_drive.buscar(vid)
+            if filme:
+                with player.LOCK: info=player.VIDEOS.get(vid)
+                if info and info['path'].is_file():return self.servir_video(vid)
+                return filmes_manuais_drive.servir_arquivo(self,filme['drive_id'],filme['recurso'])
             if ts_stream.serve_direct(self,vid):return
             with STREAMS_LOCK: stream=STREAMS.get(vid)
             if stream:return self.servir_stream(stream)
@@ -1616,14 +1719,26 @@ class Handler(BaseHTTPRequestHandler):
         except (ConnectionResetError,BrokenPipeError):pass
         except Exception as exc:self.reply(400,str(exc))
     def do_POST(self):
-        if not self.authorized() or self.path not in ('/api/baixar', '/api/controle', '/api/arquivos', '/api/extrair', '/api/extracao', '/api/converter', '/api/conversao', '/api/progresso', '/api/atualizar-repositorio', '/api/revisar-titulo', '/api/status-titulo', '/api/assistir/iniciar', '/api/assistir/status', '/api/assistir/parar', '/api/assistir/proximo', '/api/legendas/buscar', '/api/legendas/baixar', '/api/legendas/listar', '/api/favoritos', '/api/continuar/remover', '/api/revisao-seeds/remover','/api/reserva-streaming','/api/redecanais/importacao','/api/importacoes','/api/energia-pc'): return self.reply(403,'Acesso negado')
+        if not self.authorized() or self.path not in ('/api/baixar', '/api/controle', '/api/arquivos', '/api/extrair', '/api/extracao', '/api/converter', '/api/conversao', '/api/progresso', '/api/atualizar-repositorio', '/api/revisar-titulo', '/api/status-titulo', '/api/assistir/iniciar', '/api/assistir/status', '/api/assistir/parar', '/api/assistir/proximo', '/api/legendas/buscar', '/api/legendas/baixar', '/api/legendas/listar', '/api/favoritos', '/api/continuar/remover', '/api/revisao-seeds/remover','/api/reserva-streaming','/api/redecanais/importacao','/api/importacoes','/api/energia-pc','/api/filmes-manuais'): return self.reply(403,'Acesso negado')
         host=self.headers.get('Host','')
         origens={'http://'+host}
-        if self.path=='/api/energia-pc':origens.add('https://'+host)
+        if self.path in ('/api/energia-pc','/api/filmes-manuais'):origens.add('https://'+host)
         if self.headers.get('Content-Type', '').split(';')[0].strip().lower() != 'application/json' or self.headers.get('Origin') not in origens: return self.reply(403,'Origem inválida')
         try:
             if int(self.headers.get('Content-Length','0')) > 1024: raise ValueError('Pedido muito grande')
             dados=json.loads(self.rfile.read(int(self.headers.get('Content-Length','0'))))
+            if self.path=='/api/filmes-manuais':
+                if dados.get('acao')=='salvar':
+                    pagina=filmes_manuais_drive.salvar(dados)
+                    filme=filmes_manuais_drive.buscar(pagina,'pagina')
+                    tmdb_dados.agendar(pagina,filme['nome'],True,tipo_esperado='movie',imdb_id=filme['imdb_id'])
+                elif dados.get('acao')=='remover':
+                    filme=filmes_manuais_drive.buscar(dados.get('id'))
+                    if filme and filme['hash'] in animefire_direto.estado():
+                        raise ValueError('Remova primeiro o download no menu Downloads.')
+                    filmes_manuais_drive.remover(dados.get('id'))
+                else:raise ValueError('Ação inválida.')
+                return self.reply(200,'{"ok":true}','application/json')
             if self.path=='/api/energia-pc':
                 estado=DESLIGAMENTO_PC.definir(dados.get('acao'),dados.get('minutos'))
                 return self.reply(200,json.dumps(estado,ensure_ascii=False),'application/json; charset=utf-8')
@@ -1669,7 +1784,10 @@ class Handler(BaseHTTPRequestHandler):
             if self.path.startswith('/api/legendas/'):
                 if self.path.endswith('/buscar'): resultado=subdl_legendas.busca(dados)
                 elif self.path.endswith('/baixar'): resultado=subdl_legendas.baixar(dados)
-                else: resultado=subdl_legendas.listar(dados)
+                else:
+                    resultado=subdl_legendas.listar(dados)
+                    legenda=filmes_manuais_drive.legenda_item(dados.get('pagina'))
+                    if legenda:resultado.insert(0,legenda)
                 return self.reply(200,json.dumps(resultado,ensure_ascii=False),'application/json; charset=utf-8')
             if self.path.startswith('/api/assistir/'):
                 if self.path=='/api/assistir/iniciar':
@@ -1687,7 +1805,9 @@ class Handler(BaseHTTPRequestHandler):
                         item=dict(item)
                         item['tipo']=item.get('tipo') or tmdb_dados.resultado(item.get('pagina','')).get('tipo') or catalogo_grupos.tipo(item)
                     result=assistir_temporario.iniciar(item,experimental,dados.get('episodio_alvo'),retomar)
-                elif self.path=='/api/assistir/status':result=assistir_temporario.status(dados.get('sessao'))
+                elif self.path=='/api/assistir/status':
+                    consultar=assistir_temporario.manter if dados.get('manter') is True else assistir_temporario.status
+                    result=consultar(dados.get('sessao'))
                 elif self.path=='/api/assistir/proximo':
                     if dados.get('id') and dados.get('posicao') is not None and dados.get('duracao') is not None:
                         ts_stream.save_progress(dados.get('id'),dados.get('posicao'),dados.get('duracao'))
@@ -1698,38 +1818,28 @@ class Handler(BaseHTTPRequestHandler):
                     result={'ok':True}
                 return self.reply(200,json.dumps(result,ensure_ascii=False),'application/json; charset=utf-8')
             if self.path in ('/api/revisar-titulo','/api/status-titulo'):
-                pagina = dados.get('pagina','')
-                item = next((x for x in itens_catalogo() if x['pagina']==pagina),None)
-                if not item: raise ValueError('Título não encontrado no catálogo')
-                if item.get('redecanais_pagina'):
-                    if self.path == '/api/revisar-titulo':
-                        coletar_redecanais.indexar(item['redecanais_pagina'],item['tipo'])
-                        with CATALOGO_CACHE_LOCK:CATALOGO_RC_CACHE['ate']=0
-                    return self.reply(200,json.dumps({'estado':'concluida','mensagem':'Título atualizado.'}),'application/json; charset=utf-8')
-                if item.get('embedy_url') or item.get('embedy_serie'):
-                    if self.path == '/api/revisar-titulo':
-                        if item.get('embedy_serie'):coletar_embedyplayer.agendar_serie(pagina)
-                        else:VERIFICAR_EMBEDY.set()
-                    return self.reply(200,json.dumps(coletar_embedyplayer.estado(),ensure_ascii=False),'application/json; charset=utf-8')
-                if item.get('filmeflix_titulo'):
-                    return self.reply(200,json.dumps({'estado':'concluida','mensagem':'Atualização automática ainda não disponível para esta fonte.'}),'application/json; charset=utf-8')
-                if item.get('direto'):
-                    if self.path == '/api/revisar-titulo':
-                        aid=animefire_direto.catalogo.slug_id(pagina)
-                        if not aid:raise ValueError('Título AnimeFire inválido')
-                        animefire_direto.catalogo.atualizar(aid)
-                    return self.reply(200,json.dumps({'estado':'concluida','mensagem':'Lista de episódios atualizada.'}),'application/json; charset=utf-8')
-                fonte = {'BaixeTorrent':'baixe','AnimesTorrents':'anime','Torrent Filmes HD':'torrenthd'}.get(item['fonte'],'planeta')
-                with sqlite3.connect(DB,timeout=30) as db:
-                    if self.path == '/api/revisar-titulo': revisar_versoes.solicitar(db,fonte,pagina)
-                    resultado = revisar_versoes.status(db,pagina)
-                return self.reply(200,json.dumps(resultado),'application/json; charset=utf-8')
+                pagina=dados.get('pagina','')
+                _,lookup=grupos_catalogo(itens_catalogo())
+                grupo=lookup.get(pagina)
+                if not grupo:raise ValueError('Título não encontrado no catálogo')
+                alvos=origens_revisao(grupo)
+                if not alvos:raise ValueError('Nenhuma origem disponível para atualizar esta obra.')
+                with closing(sqlite3.connect(DB,timeout=30)) as db:
+                    if self.path=='/api/revisar-titulo':
+                        for url,fonte in alvos.items():
+                            revisar_versoes.solicitar(db,fonte,url)
+                    resultados=[(fonte,revisar_versoes.status(db,url)) for url,fonte in alvos.items()]
+                resultado=estado_revisao(resultados)
+                if resultado['estado'] in ('concluida','erro'):
+                    with CATALOGO_CACHE_LOCK:
+                        CATALOGO_CACHE['ate']=CATALOGO_RC_CACHE['ate']=0
+                return self.reply(200,json.dumps(resultado,ensure_ascii=False),'application/json; charset=utf-8')
             if self.path == '/api/atualizar-repositorio':
                 with ESTADO_ATUALIZACAO_LOCK:
-                    for nome in ('planeta','baixe','anime','torrenthd','filmeflix','animefire'):
+                    for nome in ('planeta','baixe','anime','torrenthd','apache','filmeflix','animefire'):
                         if ESTADO_ATUALIZACAO[nome]['estado'] not in ('aguardando_importacao','verificando'):
                             ESTADO_ATUALIZACAO[nome] = {'estado':'solicitado','mensagem':'Verificação solicitada'}
-                VERIFICAR_NOVIDADES.set(); VERIFICAR_BAIXE.set(); VERIFICAR_ANIME.set(); VERIFICAR_TORRENTHD.set(); VERIFICAR_FILMEFLIX.set(); VERIFICAR_ANIMEFIRE.set(); VERIFICAR_REDECANAIS.set(); VERIFICAR_EMBEDY.set()
+                VERIFICAR_NOVIDADES.set(); VERIFICAR_BAIXE.set(); VERIFICAR_ANIME.set(); VERIFICAR_TORRENTHD.set(); VERIFICAR_APACHE.set(); VERIFICAR_FILMEFLIX.set(); VERIFICAR_ANIMEFIRE.set(); VERIFICAR_REDECANAIS.set(); VERIFICAR_EMBEDY.set()
                 return self.reply(200,json.dumps({'ok':True}),'application/json')
             if self.path == '/api/conversao':
                 return self.reply(200,json.dumps(player.status_conversao(dados.get('id'))),'application/json')
@@ -1740,6 +1850,13 @@ class Handler(BaseHTTPRequestHandler):
                 with LOCK: api('torrents/stop',{'hashes':info['hash']})
                 return self.reply(200,json.dumps(player.iniciar_conversao(vid)),'application/json')
             if self.path == '/api/progresso':
+                filme=filmes_manuais_drive.buscar(dados.get('id'))
+                if filme:
+                    item=dict(filme)
+                    item.update(fonte='Google Drive',imagem=tmdb_dados.resumo(filme['pagina']).get('imagem',''))
+                    player.progresso(filme['id'],dados.get('posicao'),dados.get('duracao'),contexto=filmes_manuais_drive.contexto_video(item))
+                    assistir_temporario.registrar_modo(dados.get('sessao'),filme['id'])
+                    return self.reply(200,'{"ok":true}','application/json')
                 if ts_stream.save_progress(dados.get('id'),dados.get('posicao'),dados.get('duracao')):
                     assistir_temporario.registrar_modo(dados.get('sessao'),dados.get('id'))
                     return self.reply(200,json.dumps({'ok':True}),'application/json')
@@ -1802,9 +1919,50 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200,json.dumps({'ok':True}),'application/json')
         except Exception as e: return self.reply(500,json.dumps({'erro':str(e)}),'application/json; charset=utf-8')
 
+def origens_revisao(grupo):
+    torrents={'Planeta Filmes':'planeta','BaixeTorrent':'baixe','AnimesTorrents':'anime','Torrent Filmes HD':'torrenthd','ApacheTorrents':'apache'}
+    alvos={}
+    for item in grupo:
+        fonte=item.get('fonte')
+        if item.get('redecanais_pagina'):alvos[item['redecanais_pagina']]='redecanais'
+        elif not item.get('direto') and fonte in torrents:alvos[item['pagina']]=torrents[fonte]
+        elif item.get('animefire_titulo'):alvos[item['pagina']]='animefire'
+        elif item.get('filmeflix_titulo'):alvos[item['pagina']]='filmeflix'
+        elif item.get('embedy_serie') or item.get('embedy_url'):alvos[item['pagina']]='embedy'
+    if 'redecanais' not in alvos.values():
+        tipo=next((catalogo_grupos.tipo(x) for x in grupo if catalogo_grupos.tipo(x)), '')
+        if tipo=='tv':
+            nomes={catalogo_grupos.normal(catalogo_grupos.nome_base(x['nome'])) for x in grupo}
+            with tmdb_dados.LOCK:
+                for item in grupo:
+                    info=tmdb_dados.CACHE.get(item['pagina'],{})
+                    nomes.update(catalogo_grupos.normal(catalogo_grupos.nome_base(info.get(k) or ''))
+                                 for k in ('titulo','titulo_original'))
+            with coletar_redecanais.db() as db:
+                candidatos=[url for url,nome in db.execute("SELECT url,nome FROM titulos WHERE tipo='tv'")
+                            if catalogo_grupos.normal(catalogo_grupos.nome_base(redecanais_metadados.limpar_nome(nome))) in nomes]
+                if not candidatos:
+                    for nome in sorted(nomes-{''}):
+                        if len(nome)<4:continue
+                        url=coletar_redecanais.BASE+'serie/'+nome.replace(' ','-')+'/'
+                        row=db.execute("SELECT url FROM fila WHERE tipo='tv' AND url IN (?,?)",(url,url.rstrip('/'))).fetchone()
+                        if row:candidatos.append(row[0])
+            if len(candidatos)==1:alvos[candidatos[0]]='redecanais'
+    return alvos
+
+
+def estado_revisao(resultados):
+    ativos={'pendente','verificando'}
+    estados={d['estado'] for _,d in resultados}
+    mensagens=[f"{importacoes.FONTES.get(f,f)}: {d['mensagem']}" for f,d in resultados
+               if d['estado']!='inexistente']
+    estado='verificando' if estados&ativos else ('erro' if estados=={'erro'} else 'concluida')
+    return {'estado':estado,'mensagem':' · '.join(mensagens)}
+
+
 def gatilhos_importacao():
     return {'planeta':VERIFICAR_NOVIDADES,'baixe':VERIFICAR_BAIXE,'anime':VERIFICAR_ANIME,
-            'torrenthd':VERIFICAR_TORRENTHD,'filmeflix':VERIFICAR_FILMEFLIX,
+            'torrenthd':VERIFICAR_TORRENTHD,'apache':VERIFICAR_APACHE,'filmeflix':VERIFICAR_FILMEFLIX,
             'animefire':VERIFICAR_ANIMEFIRE,'redecanais':VERIFICAR_REDECANAIS,'embedy':VERIFICAR_EMBEDY}
 
 
@@ -1816,6 +1974,9 @@ def controle_importacao(fonte,status=None,pausas=None):
             with ESTADO_ATUALIZACAO_LOCK:status=ESTADO_ATUALIZACAO.get(fonte)
         if fonte=='embedy' and status is None:status=coletar_embedyplayer.estado()
         estado=dict(status or {'estado':'pronto','mensagem':'Pronto para processar páginas na fila.'})
+        if fonte=='apache' and estado['estado']=='aguardando_importacao':
+            with closing(sqlite3.connect(DB,timeout=5)) as db:
+                estado['mensagem']=coletar_apachetorrents.progresso(db)
         pausa=fonte in (importacoes.pausadas() if pausas is None else pausas)
         estado['pausada']=pausa
         if pausa:
@@ -1829,6 +1990,9 @@ def retomar_importador(fonte):
         iniciar_importacao_filmeflix()
         iniciar_indexacao_players_filmeflix()
         return
+    if fonte=='apache':
+        iniciar_importacao_apache()
+        return
     if fonte=='torrenthd':
         iniciar_importacao_torrenthd()
         return
@@ -1840,7 +2004,6 @@ def retomar_importador(fonte):
         'baixe':(DB,'baixe_fila','concluida=0','coletar_baixetorrent.py','importacao_baixetorrent.log'),
         'anime':(DB,'anime_fila','concluida=0','coletar_animestorrents.py','importacao_animestorrents.log'),
         'animefire':(animefire_direto.catalogo.DB,'titulos',"estado IN ('pendente','erro')",'indexar_animefire.py','indexacao_animefire.log'),
-        'noveflix':(PASTA/'noveflix_catalogo.sqlite3','fila',"estado='pendente'",'indexar_noveflix.py','indexacao_noveflix.log'),
     }
     if fonte not in trabalhos:
         return
@@ -1874,6 +2037,15 @@ def iniciar_importacao_filmeflix():
     if executable.name.lower()=='pythonw.exe':executable=executable.with_name('python.exe')
     with (PASTA/'importacao_filmeflix.log').open('ab') as out, (PASTA/'importacao_filmeflix_erros.log').open('ab') as err:
         subprocess.Popen([str(executable),'-u',str(PASTA/'coletar_filmeflix.py')],cwd=str(PASTA),stdout=out,stderr=err,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),close_fds=True)
+
+def iniciar_importacao_apache():
+    if importacoes.pausada('apache'):
+        return
+    with closing(sqlite3.connect(DB, timeout=15)) as db:
+        if coletar_apachetorrents.pronto(db):
+            return
+    iniciar_importador('coletar_apachetorrents.py','importacao_apachetorrents.log')
+
 
 def iniciar_importacao_torrenthd():
     import subprocess, sys
@@ -1956,6 +2128,8 @@ def main():
     threading.Thread(target=rotina_atualizacao, args=('planeta', VERIFICAR_NOVIDADES, ENCERRAR_NOVIDADES, atualizar_novidades.verificar, atualizar_novidades.pronto), daemon=True).start()
     threading.Thread(target=rotina_atualizacao, args=('baixe', VERIFICAR_BAIXE, ENCERRAR_NOVIDADES, coletar_baixetorrent.novidades, coletar_baixetorrent.pronto), daemon=True).start()
     threading.Thread(target=rotina_atualizacao, args=('anime', VERIFICAR_ANIME, ENCERRAR_NOVIDADES, coletar_animestorrents.novidades, coletar_animestorrents.pronto), daemon=True).start()
+    iniciar_importacao_apache()
+    threading.Thread(target=rotina_atualizacao,args=('apache',VERIFICAR_APACHE,ENCERRAR_NOVIDADES,coletar_apachetorrents.novidades,coletar_apachetorrents.pronto),daemon=True).start()
     iniciar_importacao_torrenthd()
     threading.Thread(target=rotina_atualizacao, args=('torrenthd', VERIFICAR_TORRENTHD, ENCERRAR_NOVIDADES, coletar_torrentfilmeshd.novidades, coletar_torrentfilmeshd.pronto), daemon=True).start()
     iniciar_importacao_filmeflix()
@@ -1965,11 +2139,12 @@ def main():
     threading.Thread(target=coletar_redecanais.rotina,args=(VERIFICAR_REDECANAIS,ENCERRAR_NOVIDADES),daemon=True).start()
     threading.Thread(target=coletar_embedyplayer.rotina,args=(VERIFICAR_EMBEDY,ENCERRAR_NOVIDADES),daemon=True).start()
     threading.Thread(target=validar_redecanais.rotina,args=(ENCERRAR_NOVIDADES,),daemon=True).start()
-    threading.Thread(target=revisar_versoes.rotina_individual, args=(ENCERRAR_NOVIDADES, atualizar_novidades.pronto, coletar_baixetorrent.pronto, coletar_animestorrents.pronto, coletar_torrentfilmeshd.pronto), daemon=True).start()
+    for fontes in (tuple(revisar_versoes.LOCKS),('redecanais',),('animefire','filmeflix','embedy')):
+        threading.Thread(target=revisar_versoes.rotina_individual,args=(ENCERRAR_NOVIDADES,fontes),daemon=True).start()
     try: server.serve_forever()
     except KeyboardInterrupt: pass
     finally:
-        ENCERRAR_NOVIDADES.set(); VERIFICAR_NOVIDADES.set(); VERIFICAR_BAIXE.set(); VERIFICAR_ANIME.set(); VERIFICAR_TORRENTHD.set(); VERIFICAR_FILMEFLIX.set(); VERIFICAR_ANIMEFIRE.set(); VERIFICAR_REDECANAIS.set(); VERIFICAR_EMBEDY.set()
+        ENCERRAR_NOVIDADES.set(); VERIFICAR_NOVIDADES.set(); VERIFICAR_BAIXE.set(); VERIFICAR_ANIME.set(); VERIFICAR_TORRENTHD.set(); VERIFICAR_APACHE.set(); VERIFICAR_FILMEFLIX.set(); VERIFICAR_ANIMEFIRE.set(); VERIFICAR_REDECANAIS.set(); VERIFICAR_EMBEDY.set()
         if encerrar_torrserver:encerrar_torrserver()
 
 if __name__=='__main__': main()

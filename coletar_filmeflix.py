@@ -110,6 +110,8 @@ def novidades():
     if not series:raise ValueError('Série não identificada: '+url)
     indexar(series,'tv');eps+=1
    else:indexar(url,'movie' if path.startswith('/filmes/') else 'tv');new+=1
+   with LOG.open('a',encoding='utf8') as f:
+    f.write(time.strftime('%Y-%m-%d %H:%M:%S ')+f'Nova página: {url}\n')
  with LOG.open('a',encoding='utf8') as f:f.write(time.strftime('%Y-%m-%d %H:%M:%S ')+f'{new} título(s) novo(s); {eps} episódio(s) novo(s) verificado(s).\n')
  return True
 

@@ -144,6 +144,9 @@ def novidades():
             if importacoes.pausada("baixe"):break
             if db.execute('SELECT 1 FROM paginas WHERE url=?',(url,)).fetchone():continue
             indexar(db,url,r);novos+=1
+            titulo=db.execute('SELECT titulo FROM detalhes WHERE pagina=?',(url,)).fetchone()
+            with LOG.open('a',encoding='utf8') as f:
+                f.write(time.strftime('%Y-%m-%d %H:%M:%S ')+f'{titulo[0] if titulo else url} | {url}\n')
         if novos:exportar_se_seguro(db)
         with LOG.open('a',encoding='utf8') as f:f.write(time.strftime('%Y-%m-%d %H:%M:%S ')+f'{novos} título(s) novo(s).\n')
         return True

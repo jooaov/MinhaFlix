@@ -170,14 +170,16 @@ def iniciar_conversao(vid):
 def status_conversao(vid):
     with LOCK:return TAREFAS.get(vid,{'estado':'inexistente'}).copy()
 
-def progresso(vid,posicao,duracao):
-    video(vid)
+def progresso(vid,posicao,duracao,*,contexto=None):
+    if contexto is None:
+        video(vid)
+        with LOCK:contexto=VIDEOS.get(vid,{}).copy()
     p=float(posicao);d=float(duracao)
     if not math.isfinite(p) or not math.isfinite(d) or p<0 or d<0 or p>7*86400 or d>7*86400:raise ValueError('Posição inválida')
     if d and p>d+5:raise ValueError('Posição inválida')
     with closing(db()) as c:
         c.execute('INSERT OR REPLACE INTO historico VALUES (?,?,?,?)',(vid,p,d,time.time()))
-        with LOCK:info=VIDEOS.get(vid,{}).copy()
+        info=contexto
         if info.get('pagina'):
             c.execute('INSERT OR REPLACE INTO historico_contexto VALUES (?,?,?,?,?,?,?,?)',(vid,info.get('titulo',''),info['pagina'],info.get('fonte',''),info.get('imagem',''),info.get('episodio',''),info.get('arquivo',''),info.get('history_hash') or info.get('hash','')))
         c.commit()

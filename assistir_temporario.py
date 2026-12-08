@@ -3,6 +3,7 @@ import hashlib,json,os,re,secrets,shutil,sqlite3,threading,time,urllib.parse
 from contextlib import closing
 from pathlib import Path
 import animefire_direto as anime
+import filmes_manuais_drive
 import player
 import organizacao_torrent
 import reserva_streaming
@@ -61,7 +62,9 @@ def iniciar(item, experimental=False, episodio_alvo=None, retomar=True):
   gravar(s)
   ts_stream.event(s, 'start', experimental=bool(experimental), direct_source=s['direto'], titulo=item.get('nome',''), episodio=item.get('episodio',''), fonte=item.get('fonte',''), provedor=item.get('provedor',''))
   try:
-   if s['direto']:
+   if item.get('manual_drive') and experimental:
+    s['engine']='manual_drive'
+   elif s['direto']:
     existing=anime.estado().get(original)
     if existing and existing.get('state') in ('downloading','complete'):
      s['existente']=True
@@ -144,6 +147,14 @@ def registrar_modo(sid,vid):
    c.commit()
    return result.rowcount>0
 
+def manter(sid):
+ if not isinstance(sid,str) or not re.fullmatch('[0-9a-f]{32}',sid):
+  raise ValueError('Sessão inválida')
+ with LOCK, closing(db()) as c, c:
+  atualizado=c.execute('UPDATE sessoes SET ultimo=? WHERE id=? AND encerrando=0',(time.time(),sid))
+  if not atualizado.rowcount:raise ValueError('Sessão não encontrada ou já encerrada')
+ return {'estado':'ativa'}
+
 def status(sid):
  result=_status_sem_modo(sid)
  if result.get('estado')=='pronto':
@@ -175,6 +186,11 @@ def _status_sem_modo(sid):
   if s['encerrando']:raise ValueError('Sessão encerrada')
   gravar(s)
  item=s['item'];folder=pasta(sid)
+ if s.get('engine')=='manual_drive':
+  if not filmes_manuais_drive.buscar(item['id']):return {'estado':'erro','mensagem':'Filme removido do catálogo.'}
+  v=filmes_manuais_drive.contexto_video(item)
+  v.update(id=item['id'],historico=hist(item['id']),direto=True,temporario=True)
+  return {'estado':'pronto','progresso':1,'videos':[v]}
  if s.get('engine')=='torrserver':return ts_stream.status(s)
  if s['direto']:
   if s.get('existente'):
@@ -242,14 +258,20 @@ def _status_sem_modo(sid):
   result['videos_disponiveis']=todos_videos
  return result
 
-def liberar(sid,vid=None,posicao=None,duracao=None):
+def liberar(sid,vid=None,posicao=None,duracao=None,*,expirada_antes=None):
  with LOCK:
+  if expirada_antes is not None:
+   with closing(db()) as c:
+    if not c.execute('SELECT 1 FROM sessoes WHERE id=? AND encerrando=0 AND ultimo<?',
+                     (sid,expirada_antes)).fetchone():return
   s=carregar(sid)
   if s['encerrando']:return
   # Store position before removing the registration/file.
   if vid and posicao is not None and duracao is not None:
    try:
-    if not ts_stream.save_progress(vid,posicao,duracao):
+    if s.get('engine')=='manual_drive' and vid==s['item']['id']:
+     player.progresso(vid,posicao,duracao,contexto=filmes_manuais_drive.contexto_video(s['item']))
+    elif not ts_stream.save_progress(vid,posicao,duracao):
      status(sid);player.progresso(vid,posicao,duracao)
     registrar_modo(sid,vid)
    except Exception:pass
@@ -326,11 +348,12 @@ def rotina():
   except Exception:pass
  while True:
   time.sleep(30)
+  limite=time.time()-EXPIRAR
   with closing(db()) as c:
-   rows=c.execute('SELECT id FROM sessoes WHERE encerrando=0 AND ultimo<?',(time.time()-EXPIRAR,)).fetchall()
+   rows=c.execute('SELECT id FROM sessoes WHERE encerrando=0 AND ultimo<?',(limite,)).fetchall()
    closing_rows=c.execute('SELECT dados FROM sessoes WHERE encerrando=1').fetchall()
   for (sid,) in rows:
-   try:liberar(sid)
+   try:liberar(sid,expirada_antes=limite)
    except Exception:pass
   for (raw,) in closing_rows:
    try:solicitar_limpeza(json.loads(raw))

@@ -76,6 +76,7 @@ def verificar():
             db.executemany('INSERT OR IGNORE INTO links VALUES (?,?)',[(url,link) for link in p.links])
             db.executemany('INSERT INTO opcoes VALUES (?,?,?,?,?,?,?)',opcoes)
             db.commit(); novos+=1
+            registrar(f'{p.titulo.strip()} | Fontes adicionadas: {len(p.links)} | {url}')
             coletor.export(db)
         registrar(f'Verificação concluída: {novos} filme(s) novo(s).')
         return True

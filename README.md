@@ -35,7 +35,7 @@ A importação de filmes e séries pode ser iniciada em segundo plano com `pytho
 No Windows, acompanhe o progresso com:
 
 ```powershell
-Get-Content D:\torrents\importacao_filmeflix.log -Encoding UTF8 -Wait -Tail 20
+Get-Content .\importacao_filmeflix.log -Encoding UTF8 -Wait -Tail 20
 ```
 
 Após a importação inicial, o servidor verifica periodicamente as seções Lançamentos e Novos Episódios. O banco da importação e os logs são locais e ignorados pelo Git.

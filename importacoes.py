@@ -11,11 +11,11 @@ FONTES = {
     'baixe': 'BaixeTorrent',
     'anime': 'AnimesTorrents',
     'torrenthd': 'Torrent Filmes HD',
+    'apache': 'ApacheTorrents',
     'animefire': 'AnimeFire',
     'filmeflix': 'FilmeFlix',
     'redecanais': 'RedeCanais',
     'embedy': 'EmbedyPlayer',
-    'noveflix': 'NoveFlix (metadados)',
     'pendentes': 'Reimportação de pendentes',
 }
 

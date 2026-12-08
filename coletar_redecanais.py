@@ -88,6 +88,7 @@ def db():
           lastmod TEXT NOT NULL DEFAULT '', atualizado REAL NOT NULL DEFAULT 0);
         CREATE INDEX IF NOT EXISTS episodios_serie ON episodios(serie, temporada, numero);
         CREATE INDEX IF NOT EXISTS rc_fila_estado ON fila(estado, proxima);
+        CREATE INDEX IF NOT EXISTS rc_fila_ordem ON fila(estado);
         CREATE INDEX IF NOT EXISTS rc_fila_tipo ON fila(tipo, estado);
         ''')
         return c
@@ -529,10 +530,10 @@ def importar(limite=0, sem_espera=False, stop=None):
         with db() as c:
             if importacao_pausada(c):
                 return False
-            row = c.execute("SELECT url,tipo,tentativas FROM fila WHERE estado='pendente' AND proxima<=? ORDER BY rowid LIMIT 1", (time.time(),)).fetchone()
-            restantes = c.execute("SELECT count(*) FROM fila WHERE estado='pendente'").fetchone()[0]
-        if not restantes:
-            return True
+            row = c.execute("""SELECT url,tipo,tentativas FROM fila INDEXED BY rc_fila_ordem
+                WHERE estado='pendente' AND proxima<=? ORDER BY rowid LIMIT 1""", (time.time(),)).fetchone()
+            if not row and not c.execute("SELECT 1 FROM fila WHERE estado='pendente' LIMIT 1").fetchone():
+                return True
         if not row:
             if sem_espera:
                 return False
@@ -686,7 +687,15 @@ def rotina(trigger, stop):
             executar(novidades=atualizar, limite=100,
                      limite_mapas=4, sem_espera=True, stop=stop)
             s = estado_importacao()
-            espera = 3600 if pronto() or s['estado'] == 'erro' else 30
+            if pronto() or s['estado'] == 'erro':
+                espera = 3600
+            else:
+                # A pausa longa só é necessária se nenhuma página estiver pronta para tentativa.
+                with db() as c:
+                    pronta = c.execute(
+                        "SELECT 1 FROM fila WHERE estado='pendente' AND proxima<=? LIMIT 1",
+                        (time.time(),)).fetchone()
+                espera = INTERVALO if pronta else 30
         except Exception:
             espera = 3600
         if stop.is_set():

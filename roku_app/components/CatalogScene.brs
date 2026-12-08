@@ -47,6 +47,9 @@ sub init()
     m.list.observeField("itemFocused", "focused")
     m.video.observeField("state", "videoState")
     m.video.observeField("position", "videoPosition")
+    m.hlsInicioPendente = false
+    m.hlsReabertura = invalid
+    m.hlsRetomadaRelogio = CreateObject("roTimespan")
     m.video.notificationInterval = 5
     m.actor = "" : m.page = 0 : m.query = "" : m.sort = "nome" : m.genre = "" : m.tipo = "" : m.streaming = "" : m.mode = "menu" : m.lastPosition = 0
     m.continuar = [] : m.continuarCount = 0 : m.favoritosAtivo = false
@@ -943,7 +946,7 @@ sub pollTemp()
     t = CreateObject("roSGNode", "RequestTask")
     t.base = m.base : t.token = m.token : t.path = "/api/assistir/status"
     t.timeoutMs = 8000
-    t.payload = FormatJson({sessao:m.tempSession})
+    t.payload = FormatJson({sessao:m.tempSession,manter:m.video.visible})
     m.tempTask = t : m.tempTaskSession = m.tempSession
     t.observeField("state", "tempRequestState")
     t.control = "RUN"
@@ -965,6 +968,9 @@ sub tempStatusDone()
     if code <> 200 then m.message.text = "Não foi possível consultar o download temporário." : return
     d = ParseJson(raw)
     if d = invalid then return
+    ' Em Roku antiga ou com servidor anterior, status completo ainda renova a sessão.
+    ' Durante a reprodução, deixe o próprio player sinalizar falhas de mídia.
+    if m.video.visible then return
     if d.estado = "erro"
         if tentarOutraFonte() then return
         msg = d.mensagem : stopTemp() : returnTempOrigin() : m.message.text = msg : return
@@ -1020,7 +1026,7 @@ sub stopTemp()
     if m.tempSession = invalid then return
     m.tempTimer.control = "stop"
     payload = {sessao:m.tempSession}
-    if m.currentVideo <> invalid and m.video.duration > 0
+    if not m.hlsInicioPendente and m.currentVideo <> invalid and m.video.duration > 0
         payload.id = m.currentVideo.id : payload.posicao = m.video.position : payload.duracao = m.video.duration
     end if
     t = CreateObject("roSGNode", "RequestTask")
@@ -1387,8 +1393,6 @@ sub iniciarVideo()
         m.friendsPlayback = tituloFriends.IsMatch(v.titulo.Trim())
     end if
     if m.friendsPlayback then m.friendsCue = marcaCreditosFriends(v)
-    m.video.notificationInterval = 5
-    if m.friendsCue <> invalid then m.video.notificationInterval = 1
     node = CreateObject("roSGNode", "ContentNode")
     if v.hls = true and v.url <> invalid then node.url = m.base + v.url else node.url = m.base + "/video/" + v.id
     node.title = v.titulo
@@ -1410,15 +1414,46 @@ sub iniciarVideo()
     end if
     node.playStart = 0
     if not m.startFromZero and v.historico <> invalid and v.historico.posicao > 3 then node.playStart = v.historico.posicao
-    if v.hls = true and v.url <> invalid then node.url = node.url + "?inicio=" + Str(node.playStart).Trim()
     m.startFromZero = false
     node.live = false
-    m.video.content = node : m.video.visible = true : m.top.setFocus(true)
-    m.video.control = "play"
+    m.hlsInicioTentativas = 0
+    m.hlsReabertura = invalid
+    m.experimentalPausePosition = invalid : m.experimentalResumePosition = invalid
+    m.video.visible = true : m.top.setFocus(true)
+    if v.hls = true and v.url <> invalid then abrirHls(node,node.playStart) else iniciarNoVideo(node)
+    procurarProximoEpisodio(v)
+end sub
+
+sub iniciarNoVideo(node as object)
+    m.video.notificationInterval = 5
+    if m.friendsCue <> invalid or m.hlsInicioPendente then m.video.notificationInterval = 1
     m.fastForwardArmed = false : m.rewindArmed = false
     m.lastPosition = 0 : m.firstProgressSaved = false
-    m.experimentalPausePosition = invalid : m.experimentalResumePosition = invalid
-    procurarProximoEpisodio(v)
+    m.video.content = node
+    if m.currentVideo.hls = true then m.video.seek = node.playStart
+    m.video.control = "play"
+end sub
+
+sub abrirHls(node as object, destino as float)
+    node.playStart = destino
+    node.url = m.base + m.currentVideo.url + "?inicio=" + Str(destino).Trim()
+    m.hlsInicioPendente = destino = 0
+    iniciarNoVideo(node)
+end sub
+
+sub reabrirHls(destino as float)
+    if m.hlsReabertura <> invalid or m.video.content = invalid then return
+    m.hlsReabertura = destino
+    m.video.control = "stop"
+end sub
+
+sub buscarPosicaoVideo(destino as float)
+    if destino <= 0 and m.currentVideo.hls = true and m.currentVideo.url <> invalid
+        m.hlsInicioTentativas = 0
+        reabrirHls(0)
+    else
+        m.video.seek = destino
+    end if
 end sub
 
 function marcaCreditosFriends(v as object) as dynamic
@@ -1596,15 +1631,40 @@ sub navegarEpisodio(direcao as integer)
 end sub
 
 sub videoPosition()
+    if m.hlsInicioPendente
+        if not m.video.visible or m.video.state <> "playing" then return
+        posicao = m.video.position
+        if posicao = invalid or posicao < 0 then return
+        if posicao <= 1.25
+            m.hlsInicioPendente = false
+            if m.friendsCue = invalid then m.video.notificationInterval = 5
+        else if m.hlsReabertura = invalid
+            if m.hlsInicioTentativas >= 2
+                wasTemp = m.tempSession <> invalid
+                stopTemp()
+                m.video.control = "stop" : m.video.visible = false : m.nextButton.visible = false
+                m.hlsInicioPendente = false
+                if wasTemp then returnTempOrigin() else if m.detailPanel.visible then m.detailButtons.setFocus(true) else m.list.setFocus(true)
+                m.message.text = "A Roku não conseguiu iniciar em 00:00. Tente abrir a fonte novamente."
+                return
+            end if
+            m.hlsInicioTentativas = m.hlsInicioTentativas + 1
+            reabrirHls(0)
+        end if
+        return
+    end if
     if m.experimentalResumePosition <> invalid and m.video.state = "playing"
         posicao = m.video.position
-        if posicao = invalid then return
-        destino = m.experimentalResumePosition
-        m.experimentalResumePosition = invalid
-        if abs(posicao - destino) > 8
-            m.video.seek = destino
-            return
+        if posicao <> invalid
+            decorrido = m.hlsRetomadaRelogio.TotalMilliseconds() / 1000.0
+            destino = m.experimentalResumePosition
+            if posicao < destino - 8 or posicao > destino + decorrido + 8
+                m.experimentalResumePosition = invalid
+                reabrirHls(destino)
+                return
+            end if
         end if
+        if m.hlsRetomadaRelogio.TotalMilliseconds() >= 12000 then m.experimentalResumePosition = invalid
     end if
     if m.friendsCue <> invalid and m.nextVideo <> invalid and m.video.visible and m.video.state = "playing"
         inicio = m.friendsCue[0] / 1000.0 : fim = m.friendsCue[1] / 1000.0
@@ -1628,7 +1688,7 @@ sub videoPosition()
     end if
 end sub
 sub saveProgress()
-    if m.currentVideo = invalid or m.video.duration <= 0 then return
+    if m.hlsInicioPendente or m.currentVideo = invalid or m.video.duration <= 0 then return
     t = CreateObject("roSGNode", "RequestTask")
     t.base = m.base : t.token = m.token : t.path = "/api/progresso"
     t.payload = FormatJson({id:m.currentVideo.id, posicao:m.video.position, duracao:m.video.duration,sessao:m.tempSession})
@@ -1652,13 +1712,32 @@ sub progressDone()
     if m.progressPending <> invalid and m.progressPending <> "" then sendProgress()
 end sub
 sub videoState()
+    if m.video.state = "stopped" and m.hlsReabertura <> invalid
+        destino = m.hlsReabertura
+        m.hlsReabertura = invalid
+        if m.video.visible and m.currentVideo <> invalid
+            node = CreateObject("roSGNode","ContentNode")
+            anterior = m.video.content
+            node.title = anterior.title : node.streamformat = "hls" : node.live = false
+            node.HttpHeaders = anterior.HttpHeaders : node.SubtitleTracks = anterior.SubtitleTracks
+            abrirHls(node,destino)
+        end if
+        return
+    end if
     if m.video.state = "paused"
         if m.tempSession <> invalid and m.streamingExperimental and m.currentVideo <> invalid
             if m.currentVideo.hls = true and m.video.position <> invalid then m.experimentalPausePosition = m.video.position
         end if
         saveProgress()
+        pollTemp()
     end if
     if m.video.state = "error"
+        if m.experimentalResumePosition <> invalid and m.video.visible and m.currentVideo <> invalid and m.currentVideo.url <> invalid
+            destino = m.experimentalResumePosition
+            m.experimentalResumePosition = invalid
+            reabrirHls(destino)
+            return
+        end if
         m.nextButton.visible = false
         wasTemp = m.tempSession <> invalid
         stopTemp() : m.video.visible = false : m.list.setFocus(true)
@@ -1699,7 +1778,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         destino = m.video.position
         if key = "rewind" then destino = destino - 10 else destino = destino + 10
         if destino < 0 then destino = 0
-        m.video.seek = destino
+        buscarPosicaoVideo(destino)
         return true
     end if
     if m.video.visible and m.nextButton.hasFocus() and (key = "up" or key = "back")
@@ -1711,6 +1790,8 @@ function onKeyEvent(key as string, press as boolean) as boolean
             if m.video.state = "paused"
                 m.experimentalResumePosition = m.experimentalPausePosition
                 m.experimentalPausePosition = invalid
+                m.hlsRetomadaRelogio.Mark()
+                pollTemp()
                 m.video.control = "resume"
             else
                 m.video.control = "pause"
@@ -1721,7 +1802,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
             destino=m.video.position
             if key = "left" or key = "rewind" then destino=destino-10 else destino=destino+10
             if destino < 0 then destino=0
-            m.video.seek=destino
+            buscarPosicaoVideo(destino)
             return true
         end if
     end if
@@ -1731,6 +1812,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
     end if
     if key = "back"
         if m.video.visible
+            m.hlsReabertura = invalid
             wasTemp = m.tempSession <> invalid
             m.nextButton.visible = false
             saveProgress() : stopTemp() : m.video.control = "stop" : m.video.visible = false : m.list.setFocus(true)

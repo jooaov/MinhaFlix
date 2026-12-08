@@ -51,15 +51,27 @@ def buscar(path,params):
  NEXT=time.monotonic()+0.30
  with urllib.request.urlopen(req,timeout=20) as r:return json.load(r)
 
-def consultar(titulo,tipo_esperado=None):
+def consultar(titulo,tipo_esperado=None,imdb_id=None,idioma='pt-BR'):
  nome,ano,serie=preparar(titulo)
  if not nome:return {'estado':'nao_encontrado'}
- resposta=buscar('/search/multi',{'query':nome,'language':'pt-BR','include_adult':'false'})
+ if imdb_id:
+  resultado=buscar('/find/'+imdb_id,{'external_source':'imdb_id','language':'pt-BR'})
+  resposta={'results':[dict(x,media_type='movie') for x in resultado.get('movie_results',[])]}
+ elif idioma=='en-US' and tipo_esperado=='movie':
+  params={'query':nome,'language':idioma,'include_adult':'false'}
+  if ano:params['primary_release_year']=ano
+  resultado=buscar('/search/movie',params)
+  resposta={'results':[dict(x,media_type='movie') for x in resultado.get('results',[])]}
+ else:
+  resposta=buscar('/search/multi',{'query':nome,'language':'pt-BR','include_adult':'false'})
  candidatos=[]
  for x in resposta.get('results',[]):
   tipo=x.get('media_type');
   if tipo not in ('movie','tv') or (serie and tipo!='tv'):continue
   if tipo_esperado and tipo!=tipo_esperado:continue
+  if imdb_id:
+   candidatos.append((1,x))
+   continue
   nomes=[x.get('title',''),x.get('original_title',''),x.get('name',''),x.get('original_name','')]
   alvo=normal(nome);score=max((difflib.SequenceMatcher(None,alvo,normal(n)).ratio() for n in nomes if n),default=0)
   date=x.get('release_date') if tipo=='movie' else x.get('first_air_date')
@@ -89,18 +101,19 @@ def consultar(titulo,tipo_esperado=None):
  genres=d.get('genres',[])
  return {'estado':'pronto','versao':2,'tmdb_id':x['id'],'imdb_id':d.get('imdb_id') or (d.get('external_ids') or {}).get('imdb_id'),'sinopse':d.get('overview',''),'imagem':img(d.get('poster_path'),'w500'),'imagem_fundo':img(d.get('backdrop_path'),'w780'),'elenco':elenco,'titulo':d.get('title') or d.get('name',''),'titulo_original':d.get('original_title') or d.get('original_name',''),'fonte':'TMDB','tipo':tipo,'nota':d.get('vote_average') if d.get('vote_count',0)>0 else None,'generos':[g.get('name','') for g in genres],'genero_ids':[g.get('id') for g in genres],'duracao':d.get('runtime') if tipo=='movie' else None,'data':d.get('release_date') or d.get('first_air_date') or '', 'episodios':episodios}
 
-def agendar(page,title,prioridade=False,tipo_esperado=None):
+def agendar(page,title,prioridade=False,tipo_esperado=None,imdb_id=None):
  if not page or not title or not KEY:return
- if page.startswith('rc-meta:'):
+ if page.startswith('rc-meta:') or page.startswith('https://drive.google.com/file/d/'):
   if tipo_esperado not in ('movie','tv'):return
-  consulta=[title,tipo_esperado]
+  consulta=[title,tipo_esperado]+([imdb_id] if imdb_id else [])
   with LOCK:
    info=CACHE.get(page,{})
    if info.get('rc_versao')==1 and info.get('rc_consulta')==consulta:return
    CACHE.pop(page,None)
    anterior=QUEUE.get(page)
-   if anterior is None or anterior[0]!=title or len(anterior)!=4 or anterior[3]!=tipo_esperado or (prioridade and anterior[1]!=0):
-    QUEUE[page]=(title,0 if prioridade else 1,time.time(),tipo_esperado)
+   alvo=(tipo_esperado,)+((imdb_id,) if imdb_id else ())
+   if anterior is None or anterior[0]!=title or anterior[3:]!=alvo or (prioridade and anterior[1]!=0):
+    QUEUE[page]=(title,0 if prioridade else 1,time.time(),*alvo)
   WAKE.set()
   return
  with LOCK:
@@ -133,8 +146,13 @@ def enriquecer(items):
   if info and info.get('imagem'):x['imagem']=info['imagem']
   if info:
    for k in ('nota','generos','genero_ids','duracao','data','tipo'):x[k]=info.get(k)
+   if x.get('manual_drive'):
+    x['tipo']='movie';x['imdb_id']=info.get('imdb_id')
   if (not info or (info.get('estado')=='pronto' and info.get('versao',0)<2)) and page not in seen:
-   agendar(page,x['nome']);seen.add(page)
+   if x.get('manual_drive'):
+    agendar(page,x['nome'],prioridade=True,tipo_esperado='movie',imdb_id=x.get('manual_imdb'))
+   else:agendar(page,x['nome'])
+   seen.add(page)
  return items
 
 def trabalhar():
@@ -147,17 +165,21 @@ def trabalhar():
   page,job=item
   title,_,__=job[:3]
   tipo_esperado=job[3] if len(job)>3 else None
+  imdb_id=job[4] if len(job)>4 else None
+  consulta=[title,tipo_esperado]+([imdb_id] if imdb_id else [])
   with LOCK:
    if tipo_esperado:
     info=CACHE.get(page,{})
-    if info.get('rc_versao')==1 and info.get('rc_consulta')==[title,tipo_esperado]:continue
+    if info.get('rc_versao')==1 and info.get('rc_consulta')==consulta:continue
    elif page in CACHE and (CACHE[page].get('estado')!='pronto' or CACHE[page].get('versao',0)>=2):continue
   try:
-   dados=consultar(title,tipo_esperado) if tipo_esperado else consultar(title)
-   if tipo_esperado:dados.update(rc_versao=1,rc_consulta=[title,tipo_esperado])
+   dados=consultar(title,tipo_esperado,imdb_id) if imdb_id else consultar(title,tipo_esperado) if tipo_esperado else consultar(title)
+   if page.startswith('https://drive.google.com/file/d/') and not imdb_id and dados.get('estado')=='nao_encontrado':
+    dados=consultar(title,'movie',idioma='en-US')
+   if tipo_esperado:dados.update(rc_versao=1,rc_consulta=consulta)
    with closing(db()) as c:c.execute('INSERT OR REPLACE INTO titulos VALUES (?,?,?)',(page,json.dumps(dados,ensure_ascii=False),time.time()));c.commit()
    with LOCK:CACHE[page]=resumir(dados)
   except Exception:
    with LOCK:
-    if page not in QUEUE:QUEUE[page]=(title,1,time.time()+60)+( (tipo_esperado,) if tipo_esperado else () )
+    if page not in QUEUE:QUEUE[page]=(title,1,time.time()+60,*job[3:])
    STOP.wait(15)

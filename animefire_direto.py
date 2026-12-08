@@ -7,6 +7,7 @@ import animefire_catalogo as catalogo
 import filmeflix_direto
 import embedy_direto
 import redecanais_direto
+import filmes_manuais_drive
 import torrent_hls
 
 ROOT=Path(__file__).resolve().parent
@@ -120,6 +121,7 @@ def obter(url):
    time.sleep(1+attempt*2)
 
 def destino(item,base):
+ if item.get('manual_drive'):return filmes_manuais_drive.destino(item,base)
  if item.get('filmeflix_url') or item.get('redecanais_url') or item.get('embedy_url'):return filmeflix_direto.destino(item,base)
  title=re.sub(r'[<>:"/\\|?*\x00-\x1f]','_',item['nome']).strip(' .')[:90] or 'Anime'
  if item.get('anime_id')!='lz78h__iYFA':title+=' ['+item['anime_id']+']'
@@ -204,7 +206,8 @@ def iniciar(item,base):
   old=estado().get(h,{})
   stop=threading.Event();RUNNING[h]=stop
   salvar(h,'downloading',old.get('progress',0))
-  if item.get('filmeflix_url') or item.get('redecanais_url') or item.get('embedy_url'):threading.Thread(target=filmeflix_direto.tarefa,args=(item,base,stop,__import__(__name__)),daemon=True).start()
+  if item.get('manual_drive'):threading.Thread(target=filmes_manuais_drive.baixar,args=(item,base,stop,__import__(__name__)),daemon=True).start()
+  elif item.get('filmeflix_url') or item.get('redecanais_url') or item.get('embedy_url'):threading.Thread(target=filmeflix_direto.tarefa,args=(item,base,stop,__import__(__name__)),daemon=True).start()
   else:threading.Thread(target=tarefa,args=(item,base,stop),daemon=True).start()
 
 def controlar(item,base,acao):
@@ -225,6 +228,7 @@ def controlar(item,base,acao):
    if stop:raise ValueError('Pause o download e aguarde antes de excluir.')
    p=destino(item,base)
    if p.is_file():p.unlink()
+   if item.get('manual_drive'):p.with_suffix('.part').unlink(missing_ok=True)
    shutil.rmtree(ROOT/'player_cache'/'animefire'/h,ignore_errors=True)
    with closing(db()) as c:c.execute('DELETE FROM downloads WHERE hash=?',(h,));c.commit()
   else:raise ValueError('Ação inválida')

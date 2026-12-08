@@ -83,12 +83,14 @@ def listar(data):
  with db() as c: rows=c.execute('SELECT id,nome FROM legendas WHERE pagina=? AND temporada=? AND episodio=? ORDER BY criada DESC',(page,season,ep)).fetchall()
  return [{'id':a,'nome':b} for a,b in rows]
 
-def render(lid,fmt='srt',shift=0):
+def render(lid,fmt='srt',shift=0,*,conteudo=None):
  if not re.fullmatch('[0-9a-f]{64}',lid):raise ValueError('Legenda inválida.')
  shift=max(-600,min(600,float(shift)))
- with db() as c:row=c.execute('SELECT conteudo FROM legendas WHERE id=?',(lid,)).fetchone()
- if not row:raise ValueError('Legenda não encontrada.')
- content=row[0].replace('\r\n','\n').replace('\r','\n').lstrip('\ufeff')
+ if conteudo is None:
+  with db() as c:row=c.execute('SELECT conteudo FROM legendas WHERE id=?',(lid,)).fetchone()
+  if not row:raise ValueError('Legenda não encontrada.')
+  conteudo=row[0]
+ content=conteudo.replace('\r\n','\n').replace('\r','\n').lstrip('\ufeff')
  def change(m):
   h,mi,s,ms=map(int,m.groups());n=max(0,((h*60+mi)*60+s)*1000+ms+round(shift*1000));h,n=divmod(n,3600000);mi,n=divmod(n,60000);s,ms=divmod(n,1000)
   return f'{h:02}:{mi:02}:{s:02}{"." if fmt=="vtt" else ","}{ms:03}'

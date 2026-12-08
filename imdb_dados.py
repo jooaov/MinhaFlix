@@ -38,6 +38,8 @@ def aplicar(items):
  ratings=mapa()
  for x in items:
   n=ratings.get(x.get('pagina'),{})
+  if x.get('manual_drive'):
+   n=nota_id(x.get('manual_imdb') or x.get('imdb_id'))
   x['nota_tmdb']=x.get('nota')
   x['nota']=n.get('nota_imdb')
   x['nota_imdb']=n.get('nota_imdb')
@@ -45,8 +47,16 @@ def aplicar(items):
   x['imdb_id']=n.get('imdb_id')
  return items
 
+def nota_id(imdb_id):
+ if not imdb_id or not DB.exists():return {}
+ with closing(db()) as c:
+  r=c.execute('SELECT nota,votos FROM notas WHERE imdb_id=?',(imdb_id,)).fetchone()
+ return {'imdb_id':imdb_id,'nota_imdb':r[0] if r else None,'imdb_votos':r[1] if r else None}
+
 def metadata(page,data):
  result=dict(data);result['nota_tmdb']=result.get('nota')
  n=mapa().get(page,{})
+ if page.startswith('https://drive.google.com/file/d/'):
+  n=nota_id(result.get('imdb_id')) or n
  result.update({'nota':n.get('nota_imdb'),'nota_imdb':n.get('nota_imdb'),'imdb_votos':n.get('imdb_votos'),'imdb_id':n.get('imdb_id')})
  return result
